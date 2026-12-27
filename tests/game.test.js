@@ -92,3 +92,8 @@ test('changes stay in the page and do not touch the ready games', () => {
   assert.equal(store.getGame('SERVICE').topic, 'אחר');
   assert.equal(createStore(ready).getGame('SERVICE').topic, 'שירות לקוחות');
 });
+
+test('the page points to the current files (npm run stamp)', async () => {
+  const { stamped } = await import('../tools/stamp.js');
+  assert.equal(await readFile(new URL('../index.html', import.meta.url), 'utf8'), await stamped());
+});

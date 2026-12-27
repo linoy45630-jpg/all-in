@@ -1,4 +1,4 @@
-import { hideToast, memory, root } from './lib/ui.js';
+import { hideToast, memory, paintPage, root } from './lib/ui.js';
 import { leaveScreen, state } from './state.js';
 import { createStore } from './store.js';
 import { showBuilder } from './views/build.js';
@@ -12,6 +12,7 @@ function route() {
   hideToast();
   leaveScreen();
   scrollTo(0, 0);
+  paintPage();
   const invite = /^#join-([A-Z0-9]+)$/i.exec(location.hash);
   if (invite) {
     state.seat = { code: invite[1].toUpperCase(), group: null };

@@ -7,9 +7,8 @@ import { state } from '../state.js';
 import { sitDown } from './play.js';
 
 export const joinForm = () => `
-  <form class="deed join" id="join">
-    <h2 class="band blue">נכנסים למשחק</h2>
-    <div class="deed-body">
+  <form class="panel join" id="join">
+    <h2>נכנסים למשחק</h2>
       <label for="join-code">קוד משחק</label>
       <input class="code" id="join-code" autocomplete="off" maxlength="10" value="${esc(state.seat.code)}">
       <p class="note">אין לכם קוד? בחרו משחק מוכן:</p>
@@ -21,7 +20,6 @@ export const joinForm = () => `
       </fieldset>
       <p id="join-error" class="err" role="alert"></p>
       <button class="btn">מתחילים לשחק</button>
-    </div>
   </form>`;
 
 export function bindJoinForm() {

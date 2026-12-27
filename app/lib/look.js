@@ -1,5 +1,5 @@
 // How the seven colours, the lots, the deeds and the board look.
-import { BANKER, BUS, HOUSE, SIGN, SYMBOLS } from './art.js';
+import { BANKER, HOUSE, SYMBOLS } from './art.js';
 import { COLOR_KEYS, topicOf } from './game.js';
 
 export const COLORS = {
@@ -22,26 +22,25 @@ const svg = (box, body, className = '') =>
   `<svg class="${className}" viewBox="${box}" direction="ltr" aria-hidden="true">${body}</svg>`;
 
 export const symbol = (i) => svg('0 0 100 100', SYMBOLS[i].art, 'symbol');
-export const signPicture = () => svg('-410 -430 820 545', SIGN, 'sign');
 export const bankerPicture = () => svg('-150 -330 370 400', BANKER, 'banker');
-export const busPicture = () => svg('0 0 100 100', BUS);
+
+/** The first picture: the banker behind a street of seven lots. */
+export function streetPicture() {
+  const heights = [150, 215, 120, 185, 105, 165, 130];
+  const lots = heights.map((h, i) => `
+    <path d="M${i * 100} 700V${722 - h}a22 22 0 0 1 22 -22h56a22 22 0 0 1 22 22V700z" fill="${COLORS[[1, 3, 5, 4, 6, 7, 1][i]].bg}"/>`);
+  return svg('0 0 700 700', `<g transform="translate(330 560) scale(1.62)">${BANKER}</g>${lots.join('')}`, 'street');
+}
 
 /** A small square of the board: its colour, whose symbol is on it, and whether it has a house. */
 export function lot(color, { owner = null, house = false } = {}) {
   const tag = owner === null ? '' : `
-    <rect x="28" y="34" width="44" height="44" rx="8" fill="#fff" stroke="#141414" stroke-width="3"/>
-    <g transform="translate(34 40) scale(.32)">${SYMBOLS[owner].art}</g>`;
-  return svg('0 0 100 110', `
-    <rect x="2" y="2" width="96" height="106" fill="#d5efdf"/>
-    <rect x="2" y="2" width="96" height="26" fill="${COLORS[color].bg}"/>
-    <path d="M2 28H98M2 2H98V108H2Z" fill="none" stroke="#141414" stroke-width="4"/>${tag}
-    ${house ? `<g transform="translate(50 56) scale(.5)">${HOUSE}</g>` : ''}`, 'lot');
+    <circle cx="50" cy="64" r="27" fill="#fff"/>
+    <g transform="translate(32 46) scale(.36)">${SYMBOLS[owner].art}</g>`;
+  return svg('0 0 100 100', `<rect width="100" height="100" rx="20" fill="#e4e7ec"/>
+    <path d="M0 26V20A20 20 0 0 1 20 0H80A20 20 0 0 1 100 20V26z" fill="${COLORS[color].bg}"/>${tag}
+    ${house ? `<g transform="translate(47 42) scale(.56)">${HOUSE}</g>` : ''}`, 'lot');
 }
-
-/** A title deed: a white card with a coloured band. The shape of everything that is asked. */
-export const deed = (color, title, body) => `
-  <article class="deed"><h2 class="band" style="${paint(color)}">${esc(title)}</h2>
-    <div class="deed-body">${body}</div></article>`;
 
 let pen;
 function widthOf(text) {

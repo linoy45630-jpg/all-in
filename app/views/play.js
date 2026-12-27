@@ -3,9 +3,9 @@ import { SYMBOLS } from '../lib/art.js';
 import {
   COLOR_KEYS, SURPRISE, pickLeast, shuffled, squareFromScan, topicOf,
 } from '../lib/game.js';
-import { bankerPicture, deed, esc, lot, paint, symbol } from '../lib/look.js';
+import { COLORS, bankerPicture, esc, lot, paint, symbol } from '../lib/look.js';
 import { readPhoto, watchCamera } from '../lib/scanner.js';
-import { $, each, memory, root } from '../lib/ui.js';
+import { $, each, memory, paintPage, root } from '../lib/ui.js';
 import { go, leaveScreen, onLeave, state } from '../state.js';
 import { bindJoinForm, joinForm } from './join.js';
 
@@ -66,7 +66,12 @@ const bar = () => `
     <div><b>קבוצת ה${SYMBOLS[state.seat.group].name}</b><small>${esc(state.turn.game.topic)}</small></div>
     <button class="link" id="leave">יציאה</button></div>`;
 
-function draw(html, className = '') {
+const SURPRISE_PAGE = ['#e8212b', '#fff'];
+const GOOD_PAGE = ['#c9f2d6', '#141414'];
+const BAD_PAGE = ['#ffd9d4', '#141414'];
+
+function draw(html, className = '', page = []) {
+  paintPage(...page);
   root().innerHTML = `<section class="play ${className}">${bar()}${html}</section>`;
   $('leave').onclick = standUp;
 }
@@ -146,11 +151,12 @@ const screens = {
 
   question() {
     const { drawn } = state.turn;
-    draw(deed(drawn.square, drawn.topic.name, `
+    draw(`
+      <h1 class="topic">${esc(drawn.topic.name)}</h1>
       <p class="ask">${esc(drawn.item.q)}</p>
       <div class="options">${drawn.options.map((text, i) => `
         <button data-option="${i}">${esc(text)}</button>`).join('')}</div>
-      <button class="btn" id="answer">זו התשובה שלנו</button>`), 'one');
+      <button class="btn" id="answer">זו התשובה שלנו</button>`, 'one', [COLORS[drawn.square].bg, COLORS[drawn.square].ink]);
     const mark = () => {
       each('[data-option]', (b) => b.setAttribute('aria-pressed', drawn.options[b.dataset.option] === drawn.chosen));
       $('answer').disabled = drawn.chosen === null;
@@ -183,14 +189,14 @@ const screens = {
   surprise() {
     const { item } = state.turn.drawn;
     draw(`
-      <article class="deed"><h2 class="band red">הפתעה: דילמה</h2><div class="deed-body">
+      <h1 class="topic">הפתעה: דילמה</h1>
         <p class="ask">${esc(item.q)}</p>
         <p>התייעצו, והסבירו למנחה מה תעשו ולמה. אין תשובה אחת נכונה.</p>
-        <div class="host"><b>המנחה מחליט: הנימוק משכנע?</b>
+        <div class="panel host"><b>המנחה מחליט: הנימוק משכנע?</b>
           ${item.look ? `<details><summary>למנחה: מה לחפש בנימוק</summary><p>${esc(item.look)}</p></details>` : ''}
           <div class="actions"><button class="btn green" id="yes">כן, משכנע</button>
-            <button class="btn line" id="no">עוד לא</button></div></div>
-      </div></article>`, 'one');
+            <button class="btn soft" id="no">עוד לא</button></div></div>
+      `, 'one', SURPRISE_PAGE);
     $('yes').onclick = () => show('gift');
     $('no').onclick = () => show('noGift');
   },
@@ -208,7 +214,7 @@ const screens = {
       <h1>ניצחתם!</h1>
       <p>קבוצת ה${SYMBOLS[state.seat.group].name} השלימה נושא: שלושה מגרשים באותו צבע.</p>
       <div class="actions"><button class="btn" id="again">משחק נוסף</button>
-        <button class="btn line" id="back">טעות, חוזרים למשחק</button></div></div>`);
+        <button class="btn line" id="back">טעות, חוזרים למשחק</button></div></div>`, '', ['#ffd90f', '#141414']);
     $('again').onclick = standUp;
     $('back').onclick = () => show('board');
   },
@@ -228,12 +234,12 @@ function outcome(title, tone, item, steps, canWin) {
   draw(`
     <h1 class="verdict ${tone}">${title}</h1>
     <div class="sides top-align">
-      <div class="deed"><div class="deed-body">
+      <div class="panel answer">
         ${tone === 'bad' ? '<b>התשובה הנכונה</b>' : ''}<p class="ask">${esc(item.right)}</p>
-        ${item.why ? `<p>${esc(item.why)}</p>` : ''}${talk(item.talk)}</div></div>
+        ${item.why ? `<p>${esc(item.why)}</p>` : ''}${talk(item.talk)}</div>
       <div class="stack"><h2 class="small-title">עכשיו על הלוח</h2>
         <ul class="steps">${steps}</ul>${buttons(canWin)}</div>
-    </div>`);
+    </div>`, '', tone === 'good' ? GOOD_PAGE : BAD_PAGE);
   bindEnd();
 }
 
@@ -241,10 +247,10 @@ function dilemmaEnd(title, tone, text, canWin) {
   const { item } = state.turn.drawn;
   draw(`
     <h1 class="verdict ${tone}">${title}</h1>
-    <div class="deed"><div class="deed-body"><p class="ask">${text}</p>
-      ${item.look ? `<p>${esc(item.look)}</p>` : ''}</div></div>
+    <div class="panel answer"><p class="ask">${text}</p>
+      ${item.look ? `<p>${esc(item.look)}</p>` : ''}</div>
     <div class="stack">${buttons(canWin)}
-      <button class="btn line" id="undo">סומן בטעות? חזרה לדילמה</button></div>`, 'one');
+      <button class="btn line" id="undo">סומן בטעות? חזרה לדילמה</button></div>`, 'one', tone === 'good' ? GOOD_PAGE : BAD_PAGE);
   bindEnd('surprise');
 }
 
