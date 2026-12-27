@@ -1,101 +1,115 @@
-// Game rules with no screen and no database, so they can be tested on their own.
+// Game rules with no screen and no storage, so they can be tested on their own.
 
-export const COLOR_KEYS = ['RED', 'BLUE', 'YELLOW', 'WHITE', 'PURPLE', 'BLACK', 'PINK'];
-export const MIN_CATEGORIES = 4;
-export const MAX_CATEGORIES = 7;
+/** The seven colours of the board, in the order of the printed codes. */
+export const COLOR_KEYS = ['1', '2', '3', '4', '5', '6', '7'];
+export const SURPRISE = 'S';
+export const MIN_TOPICS = 4;
+export const MAX_TOPICS = 7;
+export const MAX_WRONG = 3;
 
 export const newId = () => Math.random().toString(36).slice(2, 10);
 
-/** Game codes and table ids: English letters and digits, upper case. */
+/** Game codes: English letters and digits, upper case. */
 export const cleanCode = (text) =>
   String(text ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10);
 
-export const tableKey = (code, id) => `${code}-${id}`;
-
-/**
- * The colour a scanned code stands for, or null.
- * The printed board says ALLIN:RED. A web address ending in #card-RED works
- * too, so a future board can open the site straight from the phone's camera.
- */
-export function colorFromScan(text) {
-  const match = /^ALLIN:([A-Z]+)$/.exec(text ?? '') || /#card-([A-Z]+)$/.exec(text ?? '');
-  return match && COLOR_KEYS.includes(match[1]) ? match[1] : null;
+/** What a scanned code stands for: a colour, a surprise, or null when it is not from the board. */
+export function squareFromScan(text) {
+  const match = /^HSK:([1-7S])$/.exec(text ?? '');
+  return match ? match[1] : null;
 }
 
-export const filledQuestions = (category) => category.questions.filter((q) => q.q.trim());
+const isFull = (q) => Boolean(q.q.trim() && q.right.trim() && q.wrong.some((w) => w.trim()));
+const isEmpty = (q) => ![q.q, q.right, q.why, q.talk, ...q.wrong].some((text) => text.trim());
+export const fullQuestions = (topic) => topic.questions.filter(isFull);
+export const fullSurprises = (game) => game.surprises.filter((s) => s.q.trim());
 
-export const freeColors = (categories) =>
-  COLOR_KEYS.filter((key) => !categories.some((c) => c.color === key));
+export const freeColors = (cats) => COLOR_KEYS.filter((key) => !cats.some((c) => c.color === key));
 
 /**
- * The question for a scanned colour. A colour with no category is a joker and
- * draws from a random one. Questions asked least at this table come first, and
- * the last question shown is not repeated straight away when there is a choice.
+ * The topic that stands on a colour of the board. With fewer than seven topics, the
+ * colours left over repeat the topics in order, so the board is always full.
  */
-export function pickQuestion(game, color, answers, lastId = null, random = Math.random) {
-  const any = (list) => list[Math.floor(random() * list.length)];
+export function topicOf(game, color) {
   const own = game.cats.find((c) => c.color === color);
-  const category = own ?? any(game.cats);
-  const asked = {};
-  for (const a of answers) asked[a.q] = (asked[a.q] ?? 0) + 1;
-  const times = (q) => asked[q.id] ?? 0;
-  const least = Math.min(...category.questions.map(times));
-  const pool = category.questions.filter((q) => times(q) === least);
-  const fresh = pool.filter((q) => q.id !== lastId);
-  const others = category.questions.filter((q) => q.id !== lastId);
-  const question = any(fresh.length ? fresh : others.length ? others : pool);
-  return { category, question, joker: !own };
+  return own ?? game.cats[freeColors(game.cats).indexOf(color) % game.cats.length];
 }
 
-const emptyQuestion = () => ({ id: newId(), q: '', a: '' });
+/** One of the items asked least so far, and not the last one again when there is a choice. */
+export function pickLeast(items, asked, lastId = null, random = Math.random) {
+  const times = (item) => asked.filter((id) => id === item.id).length;
+  const others = items.filter((item) => item.id !== lastId);
+  const from = others.length ? others : items;
+  const least = Math.min(...from.map(times));
+  const pool = from.filter((item) => times(item) === least);
+  return pool[Math.floor(random() * pool.length)];
+}
 
-export const newCategory = (color) => ({ color, name: '', questions: [emptyQuestion()] });
+export function shuffled(list, random = Math.random) {
+  const copy = [...list];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+export const newQuestion = () => ({ id: newId(), q: '', right: '', wrong: ['', ''], why: '', talk: '' });
+export const newSurprise = () => ({ id: newId(), q: '', look: '' });
+export const newTopic = (color) => ({ color, name: '', questions: [newQuestion()] });
 
 export function newDraft(random = Math.random) {
   const letters = 'ABCDEFGHJKMNPQRSTUVWXYZ';
   return {
     isNew: true,
     code: Array.from({ length: 5 }, () => letters[Math.floor(random() * letters.length)]).join(''),
-    tableId: '1',
     topic: '',
-    selected: 0,
-    spare: [], // categories taken away with the minus button, so plus brings them back
-    cats: COLOR_KEYS.slice(0, MIN_CATEGORIES).map(newCategory),
+    selected: 0, // the topic being edited, or SURPRISE
+    spare: [], // topics taken away with the minus button, so plus brings them back
+    cats: COLOR_KEYS.map(newTopic),
+    surprises: [newSurprise()],
   };
 }
 
-/** One question per line; text after | is the answer hint. */
-export const parseBulk = (text) =>
-  text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const [q, ...rest] = line.split('|');
-      return { id: newId(), q: q.trim(), a: rest.join('|').trim() };
-    })
-    .filter((item) => item.q);
+const pieces = (text) =>
+  text.split('\n').map((line) => line.split('|').map((part) => part.trim())).filter(([first]) => first);
 
-/** What stops a draft from being saved: [{ type, category }], in screen order. */
+/** One question per line: question | right answer | wrong answer | wrong answer. */
+export const parseQuestions = (text) =>
+  pieces(text).map(([q, right = '', ...wrong]) => ({
+    ...newQuestion(), q, right, wrong: wrong.length ? wrong.slice(0, MAX_WRONG) : ['', ''],
+  }));
+
+/** One dilemma per line: dilemma | what a good reason includes. */
+export const parseSurprises = (text) =>
+  pieces(text).map(([q, look = '']) => ({ ...newSurprise(), q, look }));
+
+/** What stops a draft from being saved: [{ type, at }], in screen order. */
 export function problems(draft) {
   const list = [];
   if (!draft.topic.trim()) list.push({ type: 'topic' });
   if (draft.code.length < 3) list.push({ type: 'code' });
-  if (draft.isNew && !draft.tableId) list.push({ type: 'table' });
-  draft.cats.forEach((c, category) => {
-    if (!c.name.trim()) list.push({ type: 'name', category });
-    else if (!filledQuestions(c).length) list.push({ type: 'questions', category });
+  draft.cats.forEach((c, at) => {
+    const half = c.questions.find((q) => !isEmpty(q) && !isFull(q));
+    if (!c.name.trim()) list.push({ type: 'name', at });
+    else if (half) list.push({ type: 'half', at, id: half.id });
+    else if (!fullQuestions(c).length) list.push({ type: 'questions', at });
   });
+  if (!fullSurprises(draft).length) list.push({ type: 'surprises', at: SURPRISE });
   return list;
 }
 
-/** The document that is stored: trimmed, without empty questions or screen state. */
+/** The game that is kept: trimmed, without empty questions or screen state. */
 export const toGame = (draft, now = Date.now()) => ({
   topic: draft.topic.trim(),
   at: now,
   cats: draft.cats.map((c) => ({
     color: c.color,
     name: c.name.trim(),
-    questions: filledQuestions(c).map((q) => ({ id: q.id, q: q.q.trim(), a: (q.a ?? '').trim() })),
+    questions: fullQuestions(c).map((q) => ({
+      id: q.id, q: q.q.trim(), right: q.right.trim(), wrong: q.wrong.map((w) => w.trim()).filter(Boolean),
+      why: q.why.trim(), talk: q.talk.trim(),
+    })),
   })),
+  surprises: fullSurprises(draft).map((s) => ({ id: s.id, q: s.q.trim(), look: s.look.trim() })),
 });

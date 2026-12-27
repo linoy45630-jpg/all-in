@@ -2,9 +2,10 @@
 export const state = {
   store: null,
   draft: null, // the game being built
-  seat: { code: '', id: '' }, // last game code and table id typed
-  table: null, // the table being played: see views/play.js
-  leave: [], // things to stop when the screen changes: camera, listeners
+  seat: { code: '', group: null }, // last game code and group symbol chosen
+  turn: null, // the game being played: see views/play.js
+  printCode: null, // the game whose board is on the print screen
+  leave: [], // things to stop when the screen changes, such as the camera
 };
 
 export const onLeave = (fn) => state.leave.push(fn);

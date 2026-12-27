@@ -1,46 +1,48 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { COLOR_KEYS, cleanCode, colorFromScan, newDraft, parseBulk, pickQuestion, problems, toGame } from '../js/lib/game.js';
+import { CODES, SYMBOLS } from '../js/lib/art.js';
+import {
+  COLOR_KEYS, cleanCode, newDraft, parseQuestions, parseSurprises, pickLeast, problems, shuffled,
+  squareFromScan, toGame, topicOf,
+} from '../js/lib/game.js';
 import { createStore } from '../js/store.js';
 
-const demo = JSON.parse(await readFile(new URL('../data/demo.json', import.meta.url)));
-const game = demo['games/SERVICE'];
+const read = (name) => readFile(new URL(`../data/${name}`, import.meta.url), 'utf8');
+const ready = JSON.parse(await read('games.json'));
 
 test('codes keep only English letters and digits', () => {
   assert.equal(cleanCode(' ab-12 שלום'), 'AB12');
   assert.equal(cleanCode('abcdefghijklmnop'), 'ABCDEFGHIJ');
 });
 
-test('a scan gives a colour only for the board codes', () => {
-  assert.equal(colorFromScan('ALLIN:RED'), 'RED');
-  assert.equal(colorFromScan('https://example.com/#card-PINK'), 'PINK');
-  assert.equal(colorFromScan('ALLIN:GREEN'), null);
-  assert.equal(colorFromScan(null), null);
+test('a scan opens a square only for the board codes', () => {
+  assert.equal(squareFromScan('HSK:1'), '1');
+  assert.equal(squareFromScan('HSK:S'), 'S');
+  for (const text of ['HSK:8', 'HSK:', 'https://example.com', null]) assert.equal(squareFromScan(text), null);
 });
 
-test('a colour draws from its own category, and the least asked question first', () => {
-  const [category] = game.cats;
-  const answers = category.questions.slice(1).map((q) => ({ q: q.id }));
-  const drawn = pickQuestion(game, category.color, answers);
-  assert.equal(drawn.question.id, category.questions[0].id);
-  assert.equal(drawn.joker, false);
+test('with fewer than seven topics the colours left over repeat them', () => {
+  const game = ready['games/SERVICE'];
+  assert.equal(topicOf(game, '2').name, game.cats[1].name);
+  assert.deepEqual(['5', '6', '7'].map((c) => topicOf(game, c).name), game.cats.slice(0, 3).map((c) => c.name));
 });
 
-test('a colour with no category is a joker', () => {
-  assert.equal(pickQuestion(game, 'PINK', []).joker, true);
+test('the least asked question comes first, and never twice in a row', () => {
+  const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  assert.equal(pickLeast(items, ['a', 'b'], 'b').id, 'c');
+  assert.notEqual(pickLeast(items, ['a', 'b', 'c', 'a', 'b'], 'c').id, 'c');
+  assert.equal(pickLeast([{ id: 'a' }], ['a'], 'a').id, 'a');
 });
 
-test('the same question does not come twice in a row', () => {
-  const [category] = game.cats;
-  const last = category.questions[0].id;
-  const answers = category.questions.slice(1).map((q) => ({ q: q.id }));
-  assert.notEqual(pickQuestion(game, category.color, answers, last).question.id, last);
+test('shuffling keeps every answer', () => {
+  assert.deepEqual(shuffled([1, 2, 3, 4]).sort(), [1, 2, 3, 4]);
 });
 
-test('pasted lines become questions', () => {
-  const [a, b] = parseBulk('ראשונה | רמז\n\nשנייה\n| רק רמז');
-  assert.deepEqual([a.q, a.a, b.q, b.a], ['ראשונה', 'רמז', 'שנייה', '']);
+test('pasted lines become questions and dilemmas', () => {
+  const [a, b] = parseQuestions('ראשונה | כן | לא | אולי\n\nשנייה\n| בלי שאלה');
+  assert.deepEqual([a.q, a.right, a.wrong, b.q, b.right], ['ראשונה', 'כן', ['לא', 'אולי'], 'שנייה', '']);
+  assert.deepEqual(parseSurprises('דילמה | רמז').map((s) => [s.q, s.look]), [['דילמה', 'רמז']]);
 });
 
 test('a draft is saved only when it is full', () => {
@@ -49,34 +51,44 @@ test('a draft is saved only when it is full', () => {
   draft.topic = 'נושא';
   draft.cats.forEach((c) => {
     c.name = 'שם';
-    c.questions[0].q = 'שאלה?';
-    c.questions.push({ id: 'empty', q: ' ', a: '' });
+    Object.assign(c.questions[0], { q: 'שאלה?', right: 'כן' });
   });
+  draft.surprises[0].q = 'דילמה';
+  assert.equal(problems(draft)[0].type, 'half');
+  draft.cats.forEach((c) => (c.questions[0].wrong = ['לא', '']));
   assert.deepEqual(problems(draft), []);
-  assert.equal(toGame(draft).cats[0].questions.length, 1);
+  assert.deepEqual(toGame(draft).cats[0].questions[0].wrong, ['לא']);
 });
 
 test('the ready games are complete', () => {
   const ids = new Set();
-  for (const { topic, cats, key } of createStore(demo).games()) {
-    assert.ok(topic && /^[A-Z0-9]{3,10}$/.test(key));
-    assert.ok(cats.length >= 4 && cats.length <= 7);
+  const fresh = (id) => assert.ok(!ids.has(id) && ids.add(id), id);
+  for (const game of createStore(ready).games()) {
+    const { topic, cats, key, surprises } = game;
+    assert.ok(topic && /^[A-Z0-9]{3,10}$/.test(key) && surprises.length >= 4);
+    assert.deepEqual(problems({ ...game, code: key }), []);
     assert.equal(new Set(cats.map((c) => c.color)).size, cats.length);
+    surprises.forEach((s) => fresh(s.id));
     for (const c of cats) {
-      assert.ok(c.name && COLOR_KEYS.includes(c.color) && c.questions.length >= 3);
+      assert.ok(COLOR_KEYS.includes(c.color) && c.name.length <= 24 && c.questions.length >= 3);
       for (const q of c.questions) {
-        assert.ok(q.q && q.q.length <= 220 && q.a.length <= 260 && !ids.has(q.id), q.id);
-        ids.add(q.id);
+        fresh(q.id);
+        assert.ok(q.why && q.talk && !q.wrong.includes(q.right), q.id);
       }
     }
   }
 });
 
+test('the board has three lots for every colour, and a code for every kind of square', async () => {
+  const board = await read('board.svg');
+  for (const key of COLOR_KEYS) assert.equal(board.split(`[[${key}|`).length - 1, 3);
+  assert.deepEqual(Object.keys(CODES).sort(), [...COLOR_KEYS, 'S']);
+  assert.equal(SYMBOLS.length, 8);
+});
+
 test('changes stay in the page and do not touch the ready games', () => {
-  const store = createStore(demo);
-  const changed = store.getGame('SERVICE');
-  changed.topic = 'אחר';
-  store.saveGame('SERVICE', changed);
+  const store = createStore(ready);
+  store.saveGame('SERVICE', { ...store.getGame('SERVICE'), topic: 'אחר' });
   assert.equal(store.getGame('SERVICE').topic, 'אחר');
-  assert.equal(createStore(demo).getGame('SERVICE').topic, game.topic);
+  assert.equal(createStore(ready).getGame('SERVICE').topic, 'שירות לקוחות');
 });

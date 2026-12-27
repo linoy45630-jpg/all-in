@@ -1,166 +1,121 @@
-// The table: choose or scan a card, see the question, mark it right or wrong.
-import { COLOR_KEYS, cleanCode, colorFromScan, pickQuestion } from '../lib/game.js';
+// A group's turn: scan a square, answer together, and see what to do on the board.
+import { SYMBOLS } from '../lib/art.js';
+import {
+  COLOR_KEYS, SURPRISE, pickLeast, shuffled, squareFromScan, topicOf,
+} from '../lib/game.js';
+import { bankerPicture, deed, esc, lot, paint, symbol } from '../lib/look.js';
 import { readPhoto, watchCamera } from '../lib/scanner.js';
-import { COLORS, card, cardNumber, chip, esc, paint, rightChip, wrongChip } from '../lib/theme.js';
-import { $, each, memory, root, toast } from '../lib/ui.js';
+import { $, each, memory, root } from '../lib/ui.js';
 import { go, leaveScreen, onLeave, state } from '../state.js';
 import { bindJoinForm, joinForm } from './join.js';
 
 /* ---------- coming and going ---------- */
 
-function takeSeat(code, id, game) {
-  state.table?.stop();
-  const table = { code, id, game, answers: [], screen: 'table', drawn: null, answerKey: null };
-  state.table = table;
-  state.seat = { code, id };
-  memory.set('allin-seat', { code, id, seated: true });
-  state.store.openTable(code, id);
-  table.stop = state.store.watchAnswers(code, id, (answers) => {
-    table.answers = answers;
-    if (state.table === table && $('score')) $('score').textContent = score();
-  });
+function takeSeat(code, group) {
+  state.seat = { code, group };
+  memory.set('hashkalopol-seat', { code, group, seated: true });
+  state.turn = { game: state.store.getGame(code), asked: [], screen: 'board', drawn: null };
 }
 
-export function sitDown(code, id, game) {
-  takeSeat(code, id, game);
+export function sitDown(code, group) {
+  takeSeat(code, group);
   go('play');
 }
 
 function standUp() {
-  state.table.stop();
-  state.table = null;
-  memory.set('allin-seat', { ...state.seat, seated: false });
-  showPlay();
+  state.turn = null;
+  state.seat = { ...state.seat, seated: false };
+  memory.set('hashkalopol-seat', state.seat);
+  go('home');
 }
 
-/** Back to the seat remembered on this device, for example after the page was reloaded. */
+/** Back to the game remembered on this device, for example after the page was reloaded. */
 function returnToSeat() {
-  const { code, id, seated } = state.seat;
-  if (state.table) return true;
-  const game = seated && state.store.getGame(code);
-  if (!game) return false;
-  takeSeat(code, id, game);
+  const { code, group, seated } = state.seat;
+  if (state.turn) return true;
+  if (!seated || !SYMBOLS[group] || !state.store.getGame(code)) return false;
+  takeSeat(code, group);
   return true;
-}
-
-/** An invitation link: #join-CODE-TABLE. */
-export function joinFromLink(rawCode, rawId) {
-  const code = cleanCode(rawCode);
-  const id = cleanCode(rawId);
-  const game = state.store.getGame(code);
-  if (game) {
-    takeSeat(code, id, game);
-    return location.replace('#play');
-  }
-  location.replace('#home');
-  setTimeout(() => toast('אין משחק עם הקוד שבקישור.'), 100);
-}
-
-/** A board code that opened the site from the phone's own camera: #card-RED. */
-export function openCard(color) {
-  if (returnToSeat()) draw(color);
-  history.replaceState(null, '', '#play');
-  showPlay();
 }
 
 /* ---------- moves ---------- */
 
-function draw(color) {
-  const { table } = state;
-  const picked = pickQuestion(table.game, color, table.answers, table.drawn?.question.id);
-  table.drawn = { ...picked, color, suit: Math.floor(Math.random() * 4) };
-  table.screen = 'question';
-}
-
 function show(screen) {
   leaveScreen();
-  state.table.screen = screen;
+  state.turn.screen = screen;
   scrollTo(0, 0);
   screens[screen]();
 }
 
-function drawAndShow(color) {
-  draw(color);
-  show('question');
-}
-
-function answer(ok) {
-  const { code, id, drawn } = state.table;
-  state.table.answerKey = state.store.addAnswer(code, id, {
-    q: drawn.question.id, color: drawn.color, ok, at: Date.now(),
-  });
-  show(ok ? 'right' : 'wrong');
-}
-
-function undoAnswer() {
-  const { code, id, answerKey } = state.table;
-  state.store.removeAnswer(code, id, answerKey);
-  show('question');
+function open(square) {
+  const { turn } = state;
+  const topic = square === SURPRISE ? null : topicOf(turn.game, square);
+  const item = pickLeast(topic?.questions ?? turn.game.surprises, turn.asked, turn.drawn?.item.id);
+  turn.asked.push(item.id);
+  turn.drawn = {
+    square, topic, item, chosen: null,
+    options: topic && shuffled([item.right, ...item.wrong]),
+  };
+  show(topic ? 'question' : 'surprise');
 }
 
 /* ---------- screens ---------- */
 
-function score() {
-  const { answers } = state.table;
-  if (!answers.length) return 'עוד לא נענו שאלות';
-  return `${answers.filter((a) => a.ok).length} נכונות מתוך ${answers.length}`;
+const bar = () => `
+  <div class="group-bar">${symbol(state.seat.group)}
+    <div><b>קבוצת ה${SYMBOLS[state.seat.group].name}</b><small>${esc(state.turn.game.topic)}</small></div>
+    <button class="link" id="leave">יציאה</button></div>`;
+
+function draw(html, className = '') {
+  root().innerHTML = `<section class="play ${className}">${bar()}${html}</section>`;
+  $('leave').onclick = standUp;
 }
 
-const strip = () => `
-  <div class="strip">
-    <div><b>${esc(state.table.game.topic)}</b>
-      <small>משחק <bdi>${esc(state.table.code)}</bdi>, שולחן <bdi>${esc(state.table.id)}</bdi></small></div>
-    <small id="score">${score()}</small>
-  </div>`;
+const step = (picture, title, text) => `<li>${picture}<div><b>${title}</b><p>${text}</p></div></li>`;
+const talk = (text) => (text ? `<div class="talk"><b>לדבר על זה בקבוצה</b><p>${esc(text)}</p></div>` : '');
 
 const screens = {
-  table() {
-    root().innerHTML = `
-      <section class="play">${strip()}
-        <div class="sides">
-          <div>
-            <h1>נחתם על קלף?</h1>
-            <p>סרקו את הקוד שעליו, והשאלה תיפתח.</p>
-            <button class="btn scan" id="scan">סריקת קלף</button>
-          </div>
-          <div class="pick">
-            <h2>בלי מצלמה? בחרו את צבע הקלף</h2>
-            <div class="minis">${COLOR_KEYS.map((key) => `
-              <button data-card="${key}" style="${paint(key)}" aria-label="קלף ${COLORS[key].name}">${cardNumber(key)}</button>`).join('')}
-            </div>
-          </div>
+  board() {
+    draw(`
+      <div class="sides">
+        <div class="ask-scan">
+          <h1>על מה נחתתם?</h1>
+          <p>סרקו את הקוד שעל המשבצת, והשאלה תיפתח.</p>
+          <button class="btn scan" id="scan">סריקת המשבצת</button>
+          <p class="note">המגרש כבר שלכם? לא סורקים, והתור עובר.</p>
         </div>
-        <p class="leave"><button class="btn line" id="leave">יציאה מהשולחן</button></p>
-      </section>`;
+        <div>
+          <h2 class="small-title">בלי מצלמה? בחרו את המשבצת</h2>
+          <div class="squares">${COLOR_KEYS.map((key) => `
+            <button data-square="${key}" style="${paint(key)}">${esc(topicOf(state.turn.game, key).name)}</button>`).join('')}
+            <button data-square="${SURPRISE}" class="surprise"><b>?</b> הפתעה</button></div>
+        </div>
+      </div>`);
     $('scan').onclick = () => show('scan');
-    $('leave').onclick = standUp;
-    each('[data-card]', (button) => (button.onclick = () => drawAndShow(button.dataset.card)));
+    each('[data-square]', (b) => (b.onclick = () => open(b.dataset.square)));
   },
 
   scan() {
-    root().innerHTML = `
-      <section class="play">${strip()}
-        <div class="sides">
-          <div class="camera"><video id="video" playsinline muted></video><i></i></div>
-          <div class="scan-help">
-            <p id="scan-message" role="status">מפעילים את המצלמה…</p>
-            <label class="btn line photo">צילום או תמונה של הקוד
-              <input type="file" id="photo" accept="image/*" capture="environment"></label>
-            <button class="btn line" id="back">חזרה</button>
-          </div>
+    draw(`
+      <div class="sides">
+        <div class="camera"><video id="video" playsinline muted></video><i></i></div>
+        <div class="stack">
+          <p id="scan-message" role="status">מפעילים את המצלמה…</p>
+          <label class="btn line photo">צילום או תמונה של הקוד
+            <input type="file" id="photo" accept="image/*" capture="environment"></label>
+          <button class="btn line" id="back">חזרה</button>
         </div>
-      </section>`;
+      </div>`);
     const say = (message) => {
       if ($('scan-message')) $('scan-message').textContent = message;
     };
     const found = (text) => {
-      const color = colorFromScan(text);
-      if (color) drawAndShow(color);
-      else say('זה לא קלף מהלוח. נסו קוד אחר.');
-      return Boolean(color);
+      const square = squareFromScan(text);
+      if (square) open(square);
+      else say('הקוד הזה לא מהלוח של חשכלופול. נסו קוד אחר.');
+      return Boolean(square);
     };
-
-    $('back').onclick = () => show('table');
+    $('back').onclick = () => show('board');
     $('photo').onchange = async ({ target }) => {
       const [file] = target.files;
       target.value = '';
@@ -170,82 +125,131 @@ const screens = {
         const text = await readPhoto(file);
         if (!$('scan-message')) return;
         if (text) found(text);
-        else say('לא נמצא קוד בתמונה. צלמו מקרוב, קלף אחד בלבד.');
+        else say('לא נמצא קוד בתמונה. צלמו מקרוב משבצת אחת בלבד.');
       } catch (error) {
         console.error(error);
         say('אי אפשר לקרוא את התמונה הזו.');
       }
     };
-
     const camera = watchCamera($('video'), found);
     onLeave(camera.stop);
     camera.ready.then(
-      () => say('כוונו את המצלמה אל הקוד שעל הקלף'),
+      () => say('כוונו את המצלמה אל הקוד שעל המשבצת'),
       () => {
         const box = root().querySelector('.camera');
         if (!box) return;
         box.hidden = true;
-        say('המצלמה לא זמינה כאן. אפשר לצלם את הקוד בכפתור שלמטה, או לחזור ולבחור את צבע הקלף.');
+        say('המצלמה לא זמינה כאן. אפשר לצלם את הקוד בכפתור שלמטה, או לחזור ולבחור את המשבצת.');
       },
     );
   },
 
   question() {
-    const { category, question, joker, color, suit } = state.table.drawn;
-    root().innerHTML = `
-      <section class="play">${strip()}
-        <div class="sides question">
-          <div class="deal">${card(color, (joker ? 'ג׳וקר: ' : '') + category.name, question.q, { suit })}</div>
-          <div>
-            <p class="judge">עניתם? המנחה מסמן</p>
-            <div class="marks">
-              <button id="right" aria-label="וי, התשובה נכונה">${rightChip()}</button>
-              <button id="wrong" aria-label="איקס, התשובה שגויה">${wrongChip()}</button>
-            </div>
-          </div>
-        </div>
-      </section>`;
-    $('right').onclick = () => answer(true);
-    $('wrong').onclick = () => answer(false);
+    const { drawn } = state.turn;
+    draw(deed(drawn.square, drawn.topic.name, `
+      <p class="ask">${esc(drawn.item.q)}</p>
+      <div class="options">${drawn.options.map((text, i) => `
+        <button data-option="${i}">${esc(text)}</button>`).join('')}</div>
+      <button class="btn" id="answer">זו התשובה שלנו</button>`), 'one');
+    const mark = () => {
+      each('[data-option]', (b) => b.setAttribute('aria-pressed', drawn.options[b.dataset.option] === drawn.chosen));
+      $('answer').disabled = drawn.chosen === null;
+    };
+    mark();
+    each('[data-option]', (b) => (b.onclick = () => {
+      drawn.chosen = drawn.options[b.dataset.option];
+      mark();
+    }));
+    $('answer').onclick = () => show(drawn.chosen === drawn.item.right ? 'right' : 'wrong');
   },
 
   right() {
-    const { color } = state.table.drawn;
-    result(`
-      <h1>זכיתם בג׳יטון!</h1>${chip(color, 'prize')}
-      <p class="say">קחו מהלוח ג׳יטון ${COLORS[color].name}</p>
-      <p>השאירו אותו עם הצבע למעלה. את הניקוד מגלים בסוף.</p>`, 'כיוון לתשובה');
+    const { square, item } = state.turn.drawn;
+    const other = (state.seat.group + 1) % SYMBOLS.length;
+    outcome('נכון!', 'good', item, `
+      ${step(lot(square, { owner: state.seat.group }), 'המגרש פנוי?', 'הוא שלכם. שימו עליו את הסמל שלכם.')}
+      ${step(lot(square, { owner: other }), 'הוא של קבוצה אחרת?', 'קניתם אותו מהם. החליפו לסמל שלכם.')}
+      ${step(lot(square, { owner: other, house: true }), 'יש עליו בית?', 'הורידו את הבית. בפעם הבאה אפשר לקנות.')}`, true);
   },
 
   wrong() {
-    result(`
-      <h1 class="fold">פולד</h1>
-      <p class="say">התשובה לא נכונה הפעם</p>
-      <p>בלי ג׳יטון, והתור עובר הלאה.</p>`, 'מה היה עובד?');
+    const { square, item } = state.turn.drawn;
+    const other = (state.seat.group + 1) % SYMBOLS.length;
+    outcome('לא הפעם', 'bad', item, `
+      ${step(lot(square), 'המגרש פנוי?', 'הוא נשאר פנוי.')}
+      ${step(lot(square, { owner: other, house: true }), 'הוא של קבוצה אחרת?', 'הם בונים עליו בית. כבר יש בית? לא משתנה דבר.')}`, false);
+  },
+
+  surprise() {
+    const { item } = state.turn.drawn;
+    draw(`
+      <article class="deed"><h2 class="band red">הפתעה: דילמה</h2><div class="deed-body">
+        <p class="ask">${esc(item.q)}</p>
+        <p>התייעצו, והסבירו למנחה מה תעשו ולמה. אין תשובה אחת נכונה.</p>
+        <div class="host"><b>המנחה מחליט: הנימוק משכנע?</b>
+          ${item.look ? `<details><summary>למנחה: מה לחפש בנימוק</summary><p>${esc(item.look)}</p></details>` : ''}
+          <div class="actions"><button class="btn green" id="yes">כן, משכנע</button>
+            <button class="btn line" id="no">עוד לא</button></div></div>
+      </div></article>`, 'one');
+    $('yes').onclick = () => show('gift');
+    $('no').onclick = () => show('noGift');
+  },
+
+  gift() {
+    dilemmaEnd('נימוק מצוין!', 'good', 'בחרו מגרש פנוי במתנה, ושימו עליו את הסמל שלכם.', true);
+  },
+
+  noGift() {
+    dilemmaEnd('לא הפעם', 'bad', 'הנימוק עוד לא שכנע את המנחה. התור עובר.', false);
+  },
+
+  win() {
+    draw(`<div class="win">${bankerPicture()}
+      <h1>ניצחתם!</h1>
+      <p>קבוצת ה${SYMBOLS[state.seat.group].name} השלימה נושא: שלושה מגרשים באותו צבע.</p>
+      <div class="actions"><button class="btn" id="again">משחק נוסף</button>
+        <button class="btn line" id="back">טעות, חוזרים למשחק</button></div></div>`);
+    $('again').onclick = standUp;
+    $('back').onclick = () => show('board');
   },
 };
 
-function result(message, hintTitle) {
-  const hint = state.table.drawn.question.a;
-  root().innerHTML = `
-    <section class="play">${strip()}
-      <div class="sides">
-        <div>${message}</div>
-        <div class="then">
-          ${hint ? `<div class="hint"><b>${hintTitle}</b><br>${esc(hint)}</div>` : ''}
-          <button class="btn" id="next">לתור הבא</button>
-          <button class="btn line" id="undo">סומן בטעות? חזרה לשאלה</button>
-        </div>
-      </div>
-    </section>`;
-  $('next').onclick = () => show('table');
-  $('undo').onclick = undoAnswer;
+const buttons = (canWin) => `
+  <button class="btn" id="next">סיימנו, לתור הבא</button>
+  ${canWin ? '<button class="btn green" id="won">השלמנו שלושה באותו צבע!</button>' : ''}`;
+
+function bindEnd(back) {
+  $('next').onclick = () => show('board');
+  if ($('won')) $('won').onclick = () => show('win');
+  if ($('undo')) $('undo').onclick = () => show(back);
+}
+
+function outcome(title, tone, item, steps, canWin) {
+  draw(`
+    <h1 class="verdict ${tone}">${title}</h1>
+    <div class="sides top-align">
+      <div class="deed"><div class="deed-body">
+        ${tone === 'bad' ? '<b>התשובה הנכונה</b>' : ''}<p class="ask">${esc(item.right)}</p>
+        ${item.why ? `<p>${esc(item.why)}</p>` : ''}${talk(item.talk)}</div></div>
+      <div class="stack"><h2 class="small-title">עכשיו על הלוח</h2>
+        <ul class="steps">${steps}</ul>${buttons(canWin)}</div>
+    </div>`);
+  bindEnd();
+}
+
+function dilemmaEnd(title, tone, text, canWin) {
+  const { item } = state.turn.drawn;
+  draw(`
+    <h1 class="verdict ${tone}">${title}</h1>
+    <div class="deed"><div class="deed-body"><p class="ask">${text}</p>
+      ${item.look ? `<p>${esc(item.look)}</p>` : ''}</div></div>
+    <div class="stack">${buttons(canWin)}
+      <button class="btn line" id="undo">סומן בטעות? חזרה לדילמה</button></div>`, 'one');
+  bindEnd('surprise');
 }
 
 export function showPlay() {
-  if (returnToSeat()) return show(state.table.screen);
-  root().innerHTML = `
-    <section class="play narrow"><h1>נכנסים לשולחן</h1>
-      <p>כל שולחן משחק לבד, גם כשכולם באותו משחק.</p>${joinForm()}</section>`;
-  bindJoinForm(sitDown);
+  if (returnToSeat()) return show(state.turn.screen);
+  root().innerHTML = `<section class="play one">${joinForm()}</section>`;
+  bindJoinForm();
 }

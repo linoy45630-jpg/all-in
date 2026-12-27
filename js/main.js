@@ -1,24 +1,23 @@
-import { colorFromScan } from './lib/game.js';
 import { hideToast, memory, root } from './lib/ui.js';
 import { leaveScreen, state } from './state.js';
 import { createStore } from './store.js';
 import { showBuilder } from './views/build.js';
-import { showCodes } from './views/codes.js';
 import { showHome } from './views/home.js';
-import { joinFromLink, openCard, showPlay } from './views/play.js';
+import { showPlay } from './views/play.js';
+import { showPrint } from './views/print.js';
 
-const screens = { home: showHome, play: showPlay, build: showBuilder, codes: showCodes };
+const screens = { home: showHome, play: showPlay, build: showBuilder, print: showPrint };
 
 function route() {
   hideToast();
   leaveScreen();
   scrollTo(0, 0);
-
-  const color = colorFromScan(location.hash);
-  if (color) return openCard(color);
-  const invite = /^#join-([A-Z0-9]+)-([A-Z0-9]+)$/i.exec(location.hash);
-  if (invite) return joinFromLink(invite[1], invite[2]);
-
+  const invite = /^#join-([A-Z0-9]+)$/i.exec(location.hash);
+  if (invite) {
+    state.seat = { code: invite[1].toUpperCase(), group: null };
+    state.turn = null;
+    history.replaceState(null, '', '#home');
+  }
   const name = location.hash.slice(1);
   const screen = Object.hasOwn(screens, name) ? name : 'home';
   document.querySelectorAll('[data-nav]').forEach((link) => {
@@ -29,10 +28,10 @@ function route() {
 }
 
 async function start() {
-  state.seat = memory.get('allin-seat') ?? state.seat;
+  state.seat = memory.get('hashkalopol-seat') ?? state.seat;
   try {
-    const response = await fetch('data/demo.json');
-    if (!response.ok) throw new Error(`demo.json: ${response.status}`);
+    const response = await fetch('data/games.json');
+    if (!response.ok) throw new Error(`games.json: ${response.status}`);
     state.store = createStore(await response.json());
   } catch (error) {
     console.error(error);
