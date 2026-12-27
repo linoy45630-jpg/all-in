@@ -3,7 +3,7 @@ let decoder;
 const loadDecoder = () =>
   (decoder ??= new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = 'js/vendor/jsQR.js';
+    script.src = 'app/vendor/jsQR.js';
     script.onload = () => resolve(window.jsQR);
     script.onerror = reject;
     document.head.append(script);

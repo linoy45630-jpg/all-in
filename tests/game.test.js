@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { CODES, SYMBOLS } from '../js/lib/art.js';
+import { CODES, SYMBOLS } from '../app/lib/art.js';
 import {
   COLOR_KEYS, cleanCode, newDraft, parseQuestions, parseSurprises, pickLeast, problems, shuffled,
   squareFromScan, toGame, topicOf,
-} from '../js/lib/game.js';
-import { createStore } from '../js/store.js';
+} from '../app/lib/game.js';
+import { createStore } from '../app/store.js';
 
 const read = (name) => readFile(new URL(`../data/${name}`, import.meta.url), 'utf8');
 const ready = JSON.parse(await read('games.json'));
