@@ -210,7 +210,7 @@ const screens = {
   win() {
     draw(`<div class="win">${bankerPicture()}
       <h1>ניצחתם!</h1>
-      <p>קבוצת ה${SYMBOLS[state.seat.group].name} בנתה בתים על שלושה מגרשים באותו צבע.</p>
+      <p>קבוצת ה${SYMBOLS[state.seat.group].name} בנתה בית בכל אחד משבעת הצבעים.</p>
       <div class="actions"><button class="btn" id="again">משחק נוסף</button>
         <button class="btn line" id="back">טעות, חוזרים למשחק</button></div></div>`, '', ['#ffd90f', '#141414']);
     $('again').onclick = standUp;
@@ -220,7 +220,7 @@ const screens = {
 
 const buttons = (canWin) => `
   <button class="btn" id="next">סיימנו, לתור הבא</button>
-  ${canWin ? '<button class="btn green" id="won">השלמנו שלושה באותו צבע!</button>' : ''}`;
+  ${canWin ? '<button class="btn green" id="won">יש לנו בית בכל צבע!</button>' : ''}`;
 
 function bindEnd(back) {
   $('next').onclick = () => show('board');
