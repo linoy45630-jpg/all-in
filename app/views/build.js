@@ -34,7 +34,7 @@ function showShelf() {
         <div class="dots">${g.cats.map((c) => `<i style="background:${COLORS[c.color].bg}"></i>`).join('')}</div>
         <h2>${esc(g.topic)}</h2>
         <p>${KINDS[isOpen(g) ? OPEN : CHOICE]}<br>
-          ${g.cats.length} תחומים, ${g.cats.reduce((n, c) => n + c.questions.length, 0)} שאלות, ${g.surprises.length} דילמות<br>
+          ${g.cats.length} תחומים, ${g.cats.reduce((n, c) => n + c.questions.length, 0)} שאלות, ${g.surprises.length} לישיבות צוות<br>
           קוד <b dir="ltr">${esc(g.key)}</b></p>
         <div class="actions"><button class="btn" data-edit="${esc(g.key)}">עריכה</button>
           <button class="btn line" data-copy="${esc(g.key)}">שכפול</button></div>
@@ -92,7 +92,7 @@ const topics = (d) => `
     </div>
     <div class="tabs" role="tablist">${d.cats.map((c, i) => topicTab(c, i, d.selected, isOpen(d))).join('')}
       <button class="tab surprise" role="tab" aria-selected="${d.selected === SURPRISE}" data-tab="${SURPRISE}">
-        <span>הפתעות</span><small>${fullSurprises(d).length}</small></button></div>
+        <span>ישיבות צוות</span><small>${fullSurprises(d).length}</small></button></div>
     <p class="note">הלוח להדפסה מותאם למספר התחומים ולצבעים שלהם.</p>
   </div>`;
 
@@ -124,11 +124,11 @@ const choiceRow = (q, i, open) => `
 
 const surpriseRow = (s, i, open) => `
   <li><details data-item="${esc(s.id)}" ${open ? 'open' : ''}>
-    <summary><b>${i + 1}</b><span>${esc(s.q || 'דילמה חדשה')}</span></summary>
+    <summary><b>${i + 1}</b><span>${esc(s.q || 'שאלה חדשה')}</span></summary>
     <div class="fields">
-      ${area(`q-${esc(s.id)}`, 'הדילמה', s.q, 240, 3)}
+      ${area(`q-${esc(s.id)}`, 'השאלה לכולם', s.q, 240, 3)}
       ${area(`look-${esc(s.id)}`, 'למנחה: מה יש בנימוק טוב <span class="note">(לא חובה)</span>', s.look, 200, 2)}
-      <div class="actions"><button class="link remove" data-remove>מחיקת הדילמה</button></div>
+      <div class="actions"><button class="link remove" data-remove>מחיקת השאלה</button></div>
     </div></details></li>`;
 
 const topicEditor = (d, c) => `
@@ -146,10 +146,10 @@ const topicEditor = (d, c) => `
 
 const surpriseEditor = (d) => `
   <section class="panel edit">
-    <h2>הפתעות</h2>
-    <p>דילמות בלי תשובה אחת נכונה. הקבוצה מסבירה מה תעשה, והמנחה מאשר את הנימוק.</p>
+    <h2>ישיבות צוות</h2>
+    <p>שאלות לכולם, בלי תשובה אחת נכונה. כל הקבוצות סורקות ועונות בעל פה, והמנחה מאשר כל נימוק.</p>
     <ul class="questions">${d.surprises.map((s, i) => surpriseRow(s, i, s.id === d.open)).join('')}</ul>
-    <button class="btn" id="add">הוספת דילמה</button>
+    <button class="btn" id="add">הוספת שאלה לכולם</button>
   </section>`;
 
 const readyPanel = (d) => `
@@ -265,7 +265,7 @@ function bindItems(d, list) {
       const input = $(`${name}-${item.id}`);
       input.oninput = () => {
         set(input.value);
-        if (name === 'q') box.querySelector('summary span').textContent = item.q || (surprise ? 'דילמה חדשה' : 'שאלה חדשה');
+        if (name === 'q') box.querySelector('summary span').textContent = item.q || 'שאלה חדשה';
         updateTabs();
       };
     };
@@ -293,7 +293,7 @@ function bindItems(d, list) {
       const index = list.indexOf(item);
       list.splice(index, 1);
       showEditor();
-      toast(surprise ? 'הדילמה נמחקה' : 'השאלה נמחקה', () => {
+      toast('השאלה נמחקה', () => {
         list.splice(index, 0, item);
         if (state.draft === d && location.hash === '#build') showEditor();
       });
@@ -318,7 +318,7 @@ function describe({ type, at, id }, d) {
     name: [`לתחום ב${COLORS[d.cats[at]?.color]?.name} אין שם`, 'topic-name'],
     half: [`ב״${name}״ יש שאלה בלי תשובה נכונה או בלי תשובה שגויה`, `q-${id}`],
     questions: [`אין שאלות ב״${name}״`, 'add'],
-    surprises: ['צריך לפחות דילמה אחת להפתעות', 'add'],
+    surprises: ['צריך לפחות שאלה אחת לישיבות הצוות', 'add'],
   }[type];
 }
 

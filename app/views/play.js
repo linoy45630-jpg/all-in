@@ -1,5 +1,5 @@
 // A group's turn: scan a square, answer together, and see what to do on the board.
-import { SYMBOLS } from '../lib/art.js';
+import { SYMBOLS, TEAM } from '../lib/art.js';
 import {
   SURPRISE, isOpen, pickLeast, shuffled, squareFromScan, topicOf,
 } from '../lib/game.js';
@@ -14,7 +14,7 @@ import { bindJoinForm, joinForm } from './join.js';
 function takeSeat(code, group) {
   state.seat = { code, group };
   memory.set('hashkalopol-seat', { code, group, seated: true });
-  state.turn = { game: state.store.getGame(code), asked: [], screen: 'board', drawn: null };
+  state.turn = { game: state.store.getGame(code), asked: [], meeting: 0, screen: 'board', drawn: null };
 }
 
 export function sitDown(code, group) {
@@ -49,15 +49,31 @@ function show(screen) {
 
 function open(square) {
   const { turn } = state;
-  const topic = square === SURPRISE ? null : topicOf(turn.game, square);
-  const item = pickLeast(topic?.questions ?? turn.game.surprises, turn.asked, turn.drawn?.item.id);
+  if (square === SURPRISE) {
+    openMeeting(turn.meeting);
+    return;
+  }
+  const topic = topicOf(turn.game, square);
+  const item = pickLeast(topic.questions, turn.asked, turn.drawn?.item.id);
   turn.asked.push(item.id);
   turn.drawn = {
     square, topic, item, chosen: null,
-    options: topic && !isOpen(turn.game) && shuffled([item.right, ...item.wrong]),
+    options: !isOpen(turn.game) && shuffled([item.right, ...item.wrong]),
   };
-  if (!topic) show('surprise');
-  else show(isOpen(turn.game) ? 'aloud' : 'question');
+  show(isOpen(turn.game) ? 'aloud' : 'question');
+}
+
+/**
+ * A team meeting: one question for all the groups. The questions come in a fixed order, so
+ * every phone shows the same one, and its number lets a group that fell behind catch up.
+ */
+function openMeeting(number) {
+  const { turn } = state;
+  const { surprises } = turn.game;
+  const at = (number + surprises.length) % surprises.length;
+  turn.meeting = at + 1;
+  turn.drawn = { square: SURPRISE, item: surprises[at], at };
+  show('surprise');
 }
 
 /* ---------- screens ---------- */
@@ -88,13 +104,13 @@ const screens = {
           <h1>על מה נחתתם?</h1>
           <p>סרקו את הקוד שעל המשבצת, והשאלה תיפתח.</p>
           <button class="btn scan" id="scan">סריקת המשבצת</button>
-          <p class="note">יש על המגרש בית שלכם? לא סורקים, והתור עובר.</p>
+          <p class="note">יש על המגרש בית שלכם? לא סורקים, והתור עובר.<br>מישהו נחת על ישיבת צוות? כל הקבוצות סורקות.</p>
         </div>
         <div>
           <h2 class="small-title">בלי מצלמה? בחרו את המשבצת</h2>
           <div class="squares">${state.turn.game.cats.map((c) => `
             <button data-square="${c.color}" style="${paint(c.color)}">${esc(c.name)}</button>`).join('')}
-            <button data-square="${SURPRISE}" class="surprise"><b>?</b> הפתעה</button></div>
+            <button data-square="${SURPRISE}" class="surprise"><svg viewBox="0 0 100 62" aria-hidden="true">${TEAM}</svg> ישיבת צוות</button></div>
         </div>
       </div>`);
     $('scan').onclick = () => show('scan');
@@ -210,26 +226,34 @@ const screens = {
   },
 
   surprise() {
-    const { item } = state.turn.drawn;
+    const { item, at } = state.turn.drawn;
+    const many = state.turn.game.surprises.length;
     draw(`
-      <h1 class="topic">הפתעה: דילמה</h1>
+      <h1 class="topic">ישיבת צוות: שאלה לכל הקבוצות</h1>
         <p class="ask">${esc(item.q)}</p>
-        <p>התייעצו, והסבירו למנחה מה תעשו ולמה. אין תשובה אחת נכונה.</p>
+        <p>התייעצו, וכשמגיע תורכם הסבירו למנחה מה תעשו ולמה. אין תשובה אחת נכונה.</p>
+        ${many > 1 ? `<div class="same"><button id="before" aria-label="השאלה הקודמת">−</button>
+          <p>שאלה ${at + 1} מתוך ${many}<small>אותו מספר אצל כל הקבוצות</small></p>
+          <button id="after" aria-label="השאלה הבאה">+</button></div>` : ''}
         <div class="panel host"><b>המנחה מחליט: הנימוק משכנע?</b>
           ${item.look ? `<details><summary>למנחה: מה לחפש בנימוק</summary><p>${esc(item.look)}</p></details>` : ''}
           <div class="actions"><button class="btn green" id="yes">כן, משכנע</button>
             <button class="btn soft" id="no">עוד לא</button></div></div>
       `, 'one', SURPRISE_PAGE);
+    if (many > 1) {
+      $('before').onclick = () => openMeeting(at - 1);
+      $('after').onclick = () => openMeeting(at + 1);
+    }
     $('yes').onclick = () => show('gift');
     $('no').onclick = () => show('noGift');
   },
 
   gift() {
-    dilemmaEnd('נימוק מצוין!', 'good', 'בחרו מגרש פנוי ובנו עליו בית שלכם.', true);
+    meetingEnd('נימוק מצוין!', 'good', 'בחרו מגרש פנוי ובנו עליו בית שלכם.', true);
   },
 
   noGift() {
-    dilemmaEnd('לא הפעם', 'bad', 'הנימוק עוד לא שכנע את המנחה. התור עובר.', false);
+    meetingEnd('לא הפעם', 'bad', 'הנימוק עוד לא שכנע את המנחה. הלוח לא משתנה.', false);
   },
 
   win() {
@@ -266,14 +290,14 @@ function outcome(title, tone, item, steps, canWin) {
   bindEnd();
 }
 
-function dilemmaEnd(title, tone, text, canWin) {
+function meetingEnd(title, tone, text, canWin) {
   const { item } = state.turn.drawn;
   draw(`
     <h1 class="verdict ${tone}">${title}</h1>
     <div class="panel answer"><p class="ask">${text}</p>
       ${item.look ? `<p>${esc(item.look)}</p>` : ''}</div>
     <div class="stack">${buttons(canWin)}
-      <button class="btn line" id="undo">סומן בטעות? חזרה לדילמה</button></div>`, 'one', tone === 'good' ? GOOD_PAGE : BAD_PAGE);
+      <button class="btn line" id="undo">סומן בטעות? חזרה לשאלה</button></div>`, 'one', tone === 'good' ? GOOD_PAGE : BAD_PAGE);
   bindEnd('surprise');
 }
 
