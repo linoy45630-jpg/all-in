@@ -187,7 +187,7 @@ const screens = {
       <div class="stack">
         <ul class="panel steps">
           ${step(lot(square, state.seat.group), 'כן, והמגרש פנוי', 'בנו עליו בית שלכם.')}
-          ${step(lot(square, state.seat.group), 'כן, והמגרש תפוס', 'החליפו את הבית שלהם בבית שלכם.')}
+          ${step(lot(square, state.seat.group), 'כן, והמגרש תפוס', 'הנכס עובר אליכם. החליפו את הבית שלהם בשלכם.')}
           ${step(lot(square), 'לא', 'הלוח לא משתנה, והתור עובר.')}</ul>
         ${buttons(true)}
         <button class="btn line" id="undo">חזרה לשאלה</button></div>`, 'one');
@@ -198,7 +198,7 @@ const screens = {
     const { square, item } = state.turn.drawn;
     outcome('נכון!', 'good', item, `
       ${step(lot(square, state.seat.group), 'המגרש פנוי?', 'בנו עליו בית שלכם.')}
-      ${step(lot(square, state.seat.group), 'המגרש תפוס?', 'החליפו את הבית שלהם בבית שלכם.')}`, true);
+      ${step(lot(square, state.seat.group), 'המגרש תפוס?', 'הנכס עובר אליכם. החליפו את הבית שלהם בשלכם.')}`, true);
   },
 
   wrong() {
@@ -235,7 +235,7 @@ const screens = {
   win() {
     draw(`<div class="win">${bankerPicture()}
       <h1>ניצחתם!</h1>
-      <p>קבוצת ה${SYMBOLS[state.seat.group].name} בנתה בית בכל אחד מצבעי הלוח.</p>
+      <p>קבוצת ה${SYMBOLS[state.seat.group].name} בנתה נכס בכל תחום. אתם טייקוני הידע!</p>
       <div class="actions"><button class="btn" id="again">משחק נוסף</button>
         <button class="btn line" id="back">טעות, חוזרים למשחק</button></div></div>`, '', ['#ffd90f', '#141414']);
     $('again').onclick = standUp;
@@ -245,7 +245,7 @@ const screens = {
 
 const buttons = (canWin) => `
   <button class="btn" id="next">סיימנו, לתור הבא</button>
-  ${canWin ? '<button class="btn green" id="won">יש לנו בית בכל צבע!</button>' : ''}`;
+  ${canWin ? '<button class="btn green" id="won">יש לנו נכס בכל תחום!</button>' : ''}`;
 
 function bindEnd(back) {
   $('next').onclick = () => show('board');

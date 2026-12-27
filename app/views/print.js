@@ -37,9 +37,9 @@ async function showBoard() {
   const colors = cats.map((c) => c.color);
   const lots = boardSquares(colors).filter((square) => square === colors[0]).length;
   $('board-of').innerHTML = `
-    <p>${cats.length} נושאים, ${lots} מגרשים לכל נושא:</p>
+    <p>${cats.length} תחומים, ${lots} מגרשים לכל תחום:</p>
     <ul class="legend">${cats.map((c) => `<li style="${paint(c.color)}">${esc(c.name)}</li>`).join('')}</ul>
-    <p class="note">שמות הנושאים לא מודפסים על הלוח, ולכן הוא מתאים לכל משחק עם אותם צבעים.</p>`;
+    <p class="note">שמות התחומים לא מודפסים על הלוח, ולכן הוא מתאים לכל משחק עם אותם צבעים.</p>`;
   try {
     const picture = await boardPicture(colors);
     if (!$('board') || state.printing !== key) return;

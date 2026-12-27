@@ -34,7 +34,7 @@ function showShelf() {
         <div class="dots">${g.cats.map((c) => `<i style="background:${COLORS[c.color].bg}"></i>`).join('')}</div>
         <h2>${esc(g.topic)}</h2>
         <p>${KINDS[isOpen(g) ? OPEN : CHOICE]}<br>
-          ${g.cats.length} נושאים, ${g.cats.reduce((n, c) => n + c.questions.length, 0)} שאלות, ${g.surprises.length} דילמות<br>
+          ${g.cats.length} תחומים, ${g.cats.reduce((n, c) => n + c.questions.length, 0)} שאלות, ${g.surprises.length} דילמות<br>
           קוד <b dir="ltr">${esc(g.key)}</b></p>
         <div class="actions"><button class="btn" data-edit="${esc(g.key)}">עריכה</button>
           <button class="btn line" data-copy="${esc(g.key)}">שכפול</button></div>
@@ -86,14 +86,14 @@ const topicTab = (c, i, selected, open) => `
 const topics = (d) => `
   <div class="rail">
     <div class="count">
-      <button class="step" id="less" aria-label="פחות נושאים" ${d.cats.length <= MIN_TOPICS ? 'disabled' : ''}>−</button>
-      <span aria-live="polite">${d.cats.length} נושאים</span>
-      <button class="step" id="more" aria-label="עוד נושא" ${d.cats.length >= MAX_TOPICS ? 'disabled' : ''}>+</button>
+      <button class="step" id="less" aria-label="פחות תחומים" ${d.cats.length <= MIN_TOPICS ? 'disabled' : ''}>−</button>
+      <span aria-live="polite">${d.cats.length} תחומים</span>
+      <button class="step" id="more" aria-label="עוד תחום" ${d.cats.length >= MAX_TOPICS ? 'disabled' : ''}>+</button>
     </div>
     <div class="tabs" role="tablist">${d.cats.map((c, i) => topicTab(c, i, d.selected, isOpen(d))).join('')}
       <button class="tab surprise" role="tab" aria-selected="${d.selected === SURPRISE}" data-tab="${SURPRISE}">
         <span>הפתעות</span><small>${fullSurprises(d).length}</small></button></div>
-    <p class="note">הלוח להדפסה מותאם למספר הנושאים ולצבעים שלהם.</p>
+    <p class="note">הלוח להדפסה מותאם למספר התחומים ולצבעים שלהם.</p>
   </div>`;
 
 const area = (id, label, value, max, rows = 1) => `
@@ -133,7 +133,7 @@ const surpriseRow = (s, i, open) => `
 
 const topicEditor = (d, c) => `
   <section class="panel edit">
-    <div class="topic-row"><div><label for="topic-name">שם הנושא</label>
+    <div class="topic-row"><div><label for="topic-name">שם התחום</label>
       <input id="topic-name" maxlength="24" value="${esc(c.name)}" placeholder="למשל: הקשבה"></div>
     <div><span class="label">הצבע על הלוח</span>
       <div class="swatches">${COLOR_KEYS.map((key) => `
@@ -315,7 +315,7 @@ function describe({ type, at, id }, d) {
   return {
     topic: ['חסר שם למשחק', 'topic'],
     code: ['קוד המשחק צריך לפחות 3 תווים', 'game-code'],
-    name: [`לנושא ב${COLORS[d.cats[at]?.color]?.name} אין שם`, 'topic-name'],
+    name: [`לתחום ב${COLORS[d.cats[at]?.color]?.name} אין שם`, 'topic-name'],
     half: [`ב״${name}״ יש שאלה בלי תשובה נכונה או בלי תשובה שגויה`, `q-${id}`],
     questions: [`אין שאלות ב״${name}״`, 'add'],
     surprises: ['צריך לפחות דילמה אחת להפתעות', 'add'],
