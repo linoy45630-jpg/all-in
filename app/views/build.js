@@ -1,10 +1,10 @@
-// The builder: all the games, and the editor of one game with its board beside it.
+// The builder: all the games, and the editor of one game with a sample question beside it.
 import {
   COLOR_KEYS, MAX_TOPICS, MAX_WRONG, MIN_TOPICS, SURPRISE, cleanCode, freeColors, fullQuestions,
   fullSurprises, newDraft, newQuestion, newSurprise, newTopic, parseQuestions, parseSurprises,
   problems, toGame,
 } from '../lib/game.js';
-import { COLORS, boardPicture, esc, paint } from '../lib/look.js';
+import { COLORS, esc, paint, questionPicture } from '../lib/look.js';
 import { $, each, root, toast } from '../lib/ui.js';
 import { go, state } from '../state.js';
 
@@ -19,7 +19,7 @@ const startEditing = (draft) => {
   showBuilder();
 };
 
-const demoNote = '<p class="demo-note">זו הדגמה: אפשר לבנות, לשחק ולהדפיס מיד, אבל המשחק לא נשמר אחרי סגירה או רענון של הדף.</p>';
+const demoNote = '<p class="demo-note">זו הדגמה: אפשר לבנות ולשחק מיד, אבל המשחק לא נשמר אחרי סגירה או רענון של הדף.</p>';
 
 /* ---------- all games ---------- */
 
@@ -74,7 +74,7 @@ const topics = (d) => `
     <div class="tabs" role="tablist">${d.cats.map((c, i) => topicTab(c, i, d.selected)).join('')}
       <button class="tab surprise" role="tab" aria-selected="${d.selected === SURPRISE}" data-tab="${SURPRISE}">
         <span>הפתעות</span><small>${fullSurprises(d).length}</small></button></div>
-    ${d.cats.length < MAX_TOPICS ? '<p class="note">יש פחות משבעה נושאים, ולכן חלקם יופיעו על הלוח בשני צבעים.</p>' : ''}
+    ${d.cats.length < MAX_TOPICS ? '<p class="note">יש פחות משבעה נושאים, ולכן חלקם יופיעו בשני צבעים.</p>' : ''}
   </div>`;
 
 const area = (id, label, value, max, rows = 1) => `
@@ -135,7 +135,6 @@ const readyPanel = (d) => `
   <section class="panel made" id="made"><h2>המשחק מוכן</h2>
     <p>קוד המשחק: <b dir="ltr">${esc(d.code)}</b></p>
     <div class="actions"><button class="btn" id="play-it">משחקים בו</button>
-      <button class="btn line" id="print-it">מדפיסים את הלוח שלו</button>
       ${state.store.isReady(d.code) ? '<button class="btn line" id="invite">העתקת הזמנה לקבוצות</button>' : ''}</div>
   </section>`;
 
@@ -152,28 +151,28 @@ function showEditor() {
     ${d.isNew ? '' : readyPanel(d)}
     ${basics(d)}
     <div class="work">${topics(d)}${d.selected === SURPRISE ? surpriseEditor(d) : topicEditor(d, d.cats[d.selected])}
-      <aside class="preview"><h2 class="small-title">כך הלוח ייראה</h2><div id="preview"></div></aside></div>`;
+      <aside class="preview"><h2 class="small-title">כך זה ייראה בטלפון</h2><div id="preview"></div></aside></div>`;
   updatePreview();
   bindBasics(d);
   bindTopics(d);
   bindItems(d, list);
 }
 
-let waiting;
-function updateBoard() {
-  clearTimeout(waiting);
-  waiting = setTimeout(async () => {
-    const { draft } = state;
-    try {
-      const picture = draft && (await boardPicture(draft));
-      if (draft && state.draft === draft && $('preview')) $('preview').innerHTML = picture;
-    } catch (error) {
-      console.error(error);
-    }
-  }, 150);
+function updatePicture() {
+  const d = state.draft;
+  if (d.selected === SURPRISE) {
+    const item = d.surprises.find((x) => x.id === d.open) ?? d.surprises[0];
+    $('preview').innerHTML = questionPicture('7', 'הפתעה: דילמה', item?.q || 'כאן תופיע הדילמה', []);
+    return;
+  }
+  const c = d.cats[d.selected];
+  const q = c.questions.find((x) => x.id === d.open) ?? c.questions[0];
+  const answers = q ? [q.right, ...q.wrong].filter((text) => text.trim()) : [];
+  $('preview').innerHTML = questionPicture(c.color, c.name || 'שם הנושא', q?.q || 'כאן תופיע השאלה',
+    answers.length ? answers : ['תשובה', 'תשובה']);
 }
 
-/** Refreshes names, counts and the board without touching the field being typed in. */
+/** Refreshes names, counts and the sample question without touching the field being typed in. */
 function updatePreview() {
   const d = state.draft;
   each('.tab', (button) => {
@@ -181,7 +180,7 @@ function updatePreview() {
     if (c) button.querySelector('span').textContent = c.name || 'בלי שם';
     button.querySelector('small').textContent = c ? fullQuestions(c).length : fullSurprises(d).length;
   });
-  updateBoard();
+  updatePicture();
 }
 
 function bindBasics(d) {
@@ -197,10 +196,6 @@ function bindBasics(d) {
     state.seat = { code: d.code, group: null };
     state.turn = null;
     go('play');
-  };
-  $('print-it').onclick = () => {
-    state.printCode = d.code;
-    go('print');
   };
   if ($('invite')) $('invite').onclick = async () => {
     try {
@@ -275,6 +270,7 @@ function bindItems(d, list) {
     }
     box.querySelector('summary').onclick = () => {
       d.open = box.open ? '' : item.id; // '' keeps them all closed
+      updatePicture();
       if (!box.open) each('[data-item][open]', (other) => (other.open = false));
     };
     const more = box.querySelector('[data-more]');

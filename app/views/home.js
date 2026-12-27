@@ -9,7 +9,7 @@ export function showHome() {
       <div class="intro">
         <h1>עונים נכון, קונים מגרש</h1>
         <p class="lead">משחק לוח לקבוצות: נוחתים על מגרש, סורקים, מתייעצים ועונים.
-          השלמתם שלושה מגרשים באותו נושא? ניצחתם!</p>
+          השלמתם שלושה מגרשים באותו צבע? ניצחתם!</p>
         <p class="actions"><a class="btn line" href="#build">בונים משחק משלכם</a>
           <a class="btn line" href="#print">מדפיסים את הלוח</a></p>
         <div class="art">${streetPicture()}</div>

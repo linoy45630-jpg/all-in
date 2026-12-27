@@ -1,6 +1,5 @@
-// How the seven colours, the lots, the deeds and the board look.
+// How the seven colours, the lots and the board look.
 import { BANKER, HOUSE, SYMBOLS } from './art.js';
-import { COLOR_KEYS, topicOf } from './game.js';
 
 export const COLORS = {
   1: { name: 'כתום', bg: '#ff8a1c', ink: '#141414' },
@@ -42,31 +41,9 @@ export function lot(color, { owner = null, house = false } = {}) {
     ${house ? `<g transform="translate(47 42) scale(.56)">${HOUSE}</g>` : ''}`, 'lot');
 }
 
-let pen;
-function widthOf(text) {
-  pen ??= document.createElement('canvas').getContext('2d');
-  pen.font = '700 16px Rubik, Arial, sans-serif';
-  return pen.measureText(text).width;
-}
-
-/** A topic name in the space a lot has for it: one or two lines, smaller only when it must be. */
-function nameOnLot(name, x, y) {
-  const room = 108;
-  const words = name.trim().split(/\s+/);
-  let lines = [name.trim()];
-  if (words.length > 1 && widthOf(name) > 84) {
-    const cuts = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')]);
-    const widest = (pair) => Math.max(...pair.map(widthOf));
-    lines = cuts.sort((a, b) => widest(a) - widest(b))[0];
-  }
-  const size = Math.min(16.5, (16 * room) / Math.max(1, ...lines.map(widthOf)));
-  return lines.map((line, i) => `<text x="${x}" y="${y + (lines.length > 1 ? i * 16 - 10 : 0)}" text-anchor="middle"
-    direction="rtl" font-size="${size.toFixed(1)}" font-weight="700" fill="#141414">${esc(line)}</text>`).join('');
-}
-
 let drawing;
-/** The whole board as SVG, with the topics of this game on its lots. */
-export async function boardPicture(game) {
+/** The whole board as SVG. It names no topics, so one printed board suits every game. */
+export function boardPicture() {
   drawing ??= fetch('data/board.svg').then((r) => {
     if (!r.ok) throw new Error(`board.svg: ${r.status}`);
     return r.text();
@@ -74,7 +51,10 @@ export async function boardPicture(game) {
     drawing = null;
     throw error;
   });
-  const [text] = await Promise.all([drawing, document.fonts?.load('700 16px Rubik', 'אב').catch(() => {})]);
-  const names = Object.fromEntries(COLOR_KEYS.map((key) => [key, topicOf(game, key).name || 'נושא']));
-  return text.replace(/\[\[(\d)\|([\d.]+)\|([\d.]+)\]\]/g, (_, key, x, y) => nameOnLot(names[key], Number(x), Number(y)));
+  return drawing;
 }
+
+/** How a question looks on the phone, small. Shown beside the editor. */
+export const questionPicture = (color, title, text, options) => `
+  <div class="phone" style="${paint(color)}"><small>${esc(title)}</small><b>${esc(text)}</b>
+    ${options.map((option) => `<span>${esc(option)}</span>`).join('')}</div>`;

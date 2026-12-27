@@ -28,7 +28,7 @@ export const freeColors = (cats) => COLOR_KEYS.filter((key) => !cats.some((c) =>
 
 /**
  * The topic that stands on a colour of the board. With fewer than seven topics, the
- * colours left over repeat the topics in order, so the board is always full.
+ * colours left over repeat the topics in order, so every colour has questions.
  */
 export function topicOf(game, color) {
   const own = game.cats.find((c) => c.color === color);

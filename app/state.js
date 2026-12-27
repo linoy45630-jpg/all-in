@@ -4,7 +4,6 @@ export const state = {
   draft: null, // the game being built
   seat: { code: '', group: null }, // last game code and group symbol chosen
   turn: null, // the game being played: see views/play.js
-  printCode: null, // the game whose board is on the print screen
   leave: [], // things to stop when the screen changes, such as the camera
 };
 

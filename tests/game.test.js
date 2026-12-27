@@ -81,7 +81,10 @@ test('the ready games are complete', () => {
 
 test('the board has three lots for every colour, and a code for every kind of square', async () => {
   const board = await read('board.svg');
-  for (const key of COLOR_KEYS) assert.equal(board.split(`[[${key}|`).length - 1, 3);
+  for (const color of ['#FF8A1C', '#1450C8', '#FFD90F', '#14A04A', '#EC3D96', '#7FD3F7', '#E8212B']) {
+    assert.equal(board.split(`height="43" fill="${color}"`).length - 1, 3, color);
+  }
+  for (const { cats } of Object.values(ready)) for (const c of cats) assert.ok(!board.includes(c.name), c.name);
   assert.deepEqual(Object.keys(CODES).sort(), [...COLOR_KEYS, 'S']);
   assert.equal(SYMBOLS.length, 8);
 });
