@@ -147,7 +147,7 @@ const topicEditor = (d, c) => `
 const surpriseEditor = (d) => `
   <section class="panel edit">
     <h2>ישיבות צוות</h2>
-    <p>שאלות לכולם, בלי תשובה אחת נכונה. כל הקבוצות סורקות ועונות בעל פה, והמנחה מאשר כל נימוק.</p>
+    <p>שאלות לכולם, בלי תשובה אחת נכונה. כל הקבוצות סורקות ועונות בעל פה, והמנחה בוחר את הנימוק המשכנע ביותר. הוא זוכה בנכס.</p>
     <ul class="questions">${d.surprises.map((s, i) => surpriseRow(s, i, s.id === d.open)).join('')}</ul>
     <button class="btn" id="add">הוספת שאלה לכולם</button>
   </section>`;

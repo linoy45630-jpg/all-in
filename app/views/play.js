@@ -231,14 +231,14 @@ const screens = {
     draw(`
       <h1 class="topic">ישיבת צוות: שאלה לכל הקבוצות</h1>
         <p class="ask">${esc(item.q)}</p>
-        <p>התייעצו, וכשמגיע תורכם הסבירו למנחה מה תעשו ולמה. אין תשובה אחת נכונה.</p>
+        <p>התייעצו, וכשמגיע תורכם הסבירו לכולם מה תעשו ולמה. אין תשובה אחת נכונה, והנימוק המשכנע ביותר זוכה בנכס.</p>
         ${many > 1 ? `<div class="same"><button id="before" aria-label="השאלה הקודמת">−</button>
           <p>שאלה ${at + 1} מתוך ${many}<small>אותו מספר אצל כל הקבוצות</small></p>
           <button id="after" aria-label="השאלה הבאה">+</button></div>` : ''}
-        <div class="panel host"><b>המנחה מחליט: הנימוק משכנע?</b>
+        <div class="panel host"><b>המנחה בוחר: של מי הנימוק המשכנע ביותר?</b>
           ${item.look ? `<details><summary>למנחה: מה לחפש בנימוק</summary><p>${esc(item.look)}</p></details>` : ''}
-          <div class="actions"><button class="btn green" id="yes">כן, משכנע</button>
-            <button class="btn soft" id="no">עוד לא</button></div></div>
+          <div class="actions"><button class="btn green" id="yes">שלנו</button>
+            <button class="btn soft" id="no">קבוצה אחרת</button></div></div>
       `, 'one', SURPRISE_PAGE);
     if (many > 1) {
       $('before').onclick = () => openMeeting(at - 1);
@@ -249,11 +249,11 @@ const screens = {
   },
 
   gift() {
-    meetingEnd('נימוק מצוין!', 'good', 'בחרו מגרש פנוי ובנו עליו בית שלכם.', true);
+    meetingEnd('זכיתם בנכס!', 'good', 'הנימוק שלכם היה המשכנע ביותר. בחרו מגרש פנוי ובנו עליו בית.', true);
   },
 
   noGift() {
-    meetingEnd('לא הפעם', 'bad', 'הנימוק עוד לא שכנע את המנחה. הלוח לא משתנה.', false);
+    meetingEnd('לא הפעם', 'bad', 'קבוצה אחרת זכתה בנכס, והיא בונה את הבית. אצלכם הלוח לא משתנה.', false);
   },
 
   win() {
