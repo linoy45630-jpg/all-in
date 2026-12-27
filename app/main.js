@@ -29,7 +29,7 @@ function route() {
 }
 
 async function start() {
-  state.seat = memory.get('hashkalopol-seat') ?? state.seat;
+  state.seat = memory.get('knowledge-tycoon-seat') ?? state.seat;
   try {
     const response = await fetch('data/games.json', { cache: 'no-cache' });
     if (!response.ok) throw new Error(`games.json: ${response.status}`);

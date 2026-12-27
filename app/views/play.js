@@ -13,7 +13,7 @@ import { bindJoinForm, joinForm } from './join.js';
 
 function takeSeat(code, group) {
   state.seat = { code, group };
-  memory.set('hashkalopol-seat', { code, group, seated: true });
+  memory.set('knowledge-tycoon-seat', { code, group, seated: true });
   state.turn = { game: state.store.getGame(code), asked: [], meeting: 0, screen: 'board', drawn: null };
 }
 
@@ -25,7 +25,7 @@ export function sitDown(code, group) {
 function standUp() {
   state.turn = null;
   state.seat = { ...state.seat, seated: false };
-  memory.set('hashkalopol-seat', state.seat);
+  memory.set('knowledge-tycoon-seat', state.seat);
   go('home');
 }
 
@@ -134,7 +134,7 @@ const screens = {
     const found = (text) => {
       const square = squareFromScan(text);
       if (square) open(square);
-      else say('הקוד הזה לא מהלוח של חשכלופול. נסו קוד אחר.');
+      else say('הקוד הזה לא מהלוח של טייקון הידע. נסו קוד אחר.');
       return Boolean(square);
     };
     $('back').onclick = () => show('board');

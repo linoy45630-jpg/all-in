@@ -17,9 +17,9 @@ test('codes keep only English letters and digits', () => {
 });
 
 test('a scan opens a square only for the board codes', () => {
-  assert.equal(squareFromScan('HSK:1'), '1');
-  assert.equal(squareFromScan('HSK:S'), 'S');
-  for (const text of ['HSK:8', 'HSK:', 'https://example.com', null]) assert.equal(squareFromScan(text), null);
+  assert.equal(squareFromScan('TYC:1'), '1');
+  assert.equal(squareFromScan('TYC:S'), 'S');
+  for (const text of ['TYC:8', 'TYC:', 'https://example.com', null]) assert.equal(squareFromScan(text), null);
 });
 
 test('on a fuller board the colours left over repeat the topics', () => {

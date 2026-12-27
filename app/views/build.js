@@ -210,7 +210,7 @@ function bindBasics(d) {
   if ($('invite')) $('invite').onclick = async () => {
     try {
       await navigator.clipboard.writeText(
-        `משחקים חשכלופול!\n${location.origin}${location.pathname}#join-${d.code}\nקוד משחק: ${d.code}`);
+        `משחקים טייקון הידע!\n${location.origin}${location.pathname}#join-${d.code}\nקוד משחק: ${d.code}`);
       toast('ההזמנה הועתקה');
     } catch {
       toast(`קוד המשחק: ${d.code}`);

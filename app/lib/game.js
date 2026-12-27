@@ -20,7 +20,7 @@ export const cleanCode = (text) =>
 
 /** What a scanned code stands for: a colour, a surprise, or null when it is not from the board. */
 export function squareFromScan(text) {
-  const match = /^HSK:([1-7S])$/.exec(text ?? '');
+  const match = /^(?:TYC|HSK):([1-7S])$/.exec(text ?? '');
   return match ? match[1] : null;
 }
 

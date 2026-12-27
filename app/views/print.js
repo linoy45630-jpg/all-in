@@ -20,7 +20,7 @@ export function showPrint() {
           <button class="btn" id="print-board" disabled>הדפסה או שמירה כ־PDF</button></section>
         <section class="panel"><h2>2. החלקים וההוראות</h2>
           <p>הוראות, בתים, חיילים וקובייה, על דפי A4. הם אותם חלקים בכל משחק.</p>
-          <a class="btn" href="files/hashkalopol-parts.pdf" target="_blank" rel="noopener">פתיחת החלקים</a></section>
+          <a class="btn" href="files/knowledge-tycoon-parts.pdf" target="_blank" rel="noopener">פתיחת החלקים</a></section>
       </div>
       <div class="board-sheet" id="board" role="img" aria-label="לוח המשחק"></div>
     </div>`;
