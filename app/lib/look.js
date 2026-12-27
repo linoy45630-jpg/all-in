@@ -1,5 +1,5 @@
 // How the seven colours, the lots and the board look.
-import { BANKER, HOUSE, SYMBOLS } from './art.js';
+import { BANKER, HOUSE, ROOF, SYMBOLS } from './art.js';
 
 export const COLORS = {
   1: { name: 'כתום', bg: '#ff8a1c', ink: '#141414' },
@@ -31,14 +31,12 @@ export function streetPicture() {
   return svg('0 0 700 700', `<g transform="translate(330 560) scale(1.62)">${BANKER}</g>${lots.join('')}`, 'street');
 }
 
-/** A small square of the board: its colour, whose symbol is on it, and whether it has a house. */
-export function lot(color, { owner = null, house = false } = {}) {
-  const tag = owner === null ? '' : `
-    <circle cx="50" cy="64" r="27" fill="#fff"/>
-    <g transform="translate(32 46) scale(.36)">${SYMBOLS[owner].art}</g>`;
+/** A small square of the board: its colour, and the house of the group that owns it, if any. */
+export function lot(color, owner = null) {
+  const house = owner === null ? '' : `
+    <g transform="translate(50 62) scale(.62)">${HOUSE}<g transform="translate(-36 -31) scale(.72)">${SYMBOLS[owner].art}</g>${ROOF}</g>`;
   return svg('0 0 100 100', `<rect width="100" height="100" rx="20" fill="#e4e7ec"/>
-    <path d="M0 26V20A20 20 0 0 1 20 0H80A20 20 0 0 1 100 20V26z" fill="${COLORS[color].bg}"/>${tag}
-    ${house ? `<g transform="translate(47 42) scale(.56)">${HOUSE}</g>` : ''}`, 'lot');
+    <path d="M0 26V20A20 20 0 0 1 20 0H80A20 20 0 0 1 100 20V26z" fill="${COLORS[color].bg}"/>${house}`, 'lot');
 }
 
 let drawing;

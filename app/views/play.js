@@ -87,7 +87,7 @@ const screens = {
           <h1>על מה נחתתם?</h1>
           <p>סרקו את הקוד שעל המשבצת, והשאלה תיפתח.</p>
           <button class="btn scan" id="scan">סריקת המשבצת</button>
-          <p class="note">המגרש כבר שלכם? לא סורקים, והתור עובר.</p>
+          <p class="note">יש על המגרש בית שלכם? לא סורקים, והתור עובר.</p>
         </div>
         <div>
           <h2 class="small-title">בלי מצלמה? בחרו את המשבצת</h2>
@@ -171,11 +171,9 @@ const screens = {
 
   right() {
     const { square, item } = state.turn.drawn;
-    const other = (state.seat.group + 1) % SYMBOLS.length;
     outcome('נכון!', 'good', item, `
-      ${step(lot(square, { owner: state.seat.group }), 'המגרש פנוי?', 'הוא שלכם. שימו עליו את הסמל שלכם.')}
-      ${step(lot(square, { owner: other }), 'הוא של קבוצה אחרת?', 'קניתם אותו מהם. החליפו לסמל שלכם.')}
-      ${step(lot(square, { owner: other, house: true }), 'יש עליו בית?', 'הורידו את הבית. בפעם הבאה אפשר לקנות.')}`, true);
+      ${step(lot(square, state.seat.group), 'המגרש פנוי?', 'בנו עליו בית שלכם.')}
+      ${step(lot(square, state.seat.group), 'המגרש תפוס?', 'החליפו את הבית שלהם בבית שלכם.')}`, true);
   },
 
   wrong() {
@@ -183,7 +181,7 @@ const screens = {
     const other = (state.seat.group + 1) % SYMBOLS.length;
     outcome('לא הפעם', 'bad', item, `
       ${step(lot(square), 'המגרש פנוי?', 'הוא נשאר פנוי.')}
-      ${step(lot(square, { owner: other, house: true }), 'הוא של קבוצה אחרת?', 'הם בונים עליו בית. כבר יש בית? לא משתנה דבר.')}`, false);
+      ${step(lot(square, other), 'המגרש תפוס?', 'הבית שלהם נשאר.')}`, false);
   },
 
   surprise() {
@@ -202,7 +200,7 @@ const screens = {
   },
 
   gift() {
-    dilemmaEnd('נימוק מצוין!', 'good', 'בחרו מגרש פנוי במתנה, ושימו עליו את הסמל שלכם.', true);
+    dilemmaEnd('נימוק מצוין!', 'good', 'בחרו מגרש פנוי ובנו עליו בית שלכם.', true);
   },
 
   noGift() {
@@ -212,7 +210,7 @@ const screens = {
   win() {
     draw(`<div class="win">${bankerPicture()}
       <h1>ניצחתם!</h1>
-      <p>קבוצת ה${SYMBOLS[state.seat.group].name} השלימה שלושה מגרשים באותו צבע.</p>
+      <p>קבוצת ה${SYMBOLS[state.seat.group].name} בנתה בתים על שלושה מגרשים באותו צבע.</p>
       <div class="actions"><button class="btn" id="again">משחק נוסף</button>
         <button class="btn line" id="back">טעות, חוזרים למשחק</button></div></div>`, '', ['#ffd90f', '#141414']);
     $('again').onclick = standUp;

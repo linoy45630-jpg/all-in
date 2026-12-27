@@ -12,7 +12,7 @@ export async function showPrint() {
           <p>הגודל הוא 50 על 50 ס״מ, ומתאים לבית דפוס.</p>
           <button class="btn" id="print-board" disabled>הדפסה או שמירה כ־PDF</button></section>
         <section class="panel"><h2>2. החלקים וההוראות</h2>
-          <p>הוראות, סימני בעלות, חיילים, בתים וקובייה, על דפי A4.</p>
+          <p>הוראות, בתים, חיילים וקובייה, על דפי A4.</p>
           <a class="btn" href="files/hashkalopol-parts.pdf" target="_blank" rel="noopener">פתיחת החלקים</a></section>
       </div>
       <div class="board-sheet" id="board" role="img" aria-label="לוח המשחק"></div>
