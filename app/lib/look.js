@@ -44,7 +44,7 @@ export function lot(color, { owner = null, house = false } = {}) {
 let drawing;
 /** The whole board as SVG. It names no topics, so one printed board suits every game. */
 export function boardPicture() {
-  drawing ??= fetch('data/board.svg').then((r) => {
+  drawing ??= fetch('data/board.svg', { cache: 'no-cache' }).then((r) => {
     if (!r.ok) throw new Error(`board.svg: ${r.status}`);
     return r.text();
   }).catch((error) => {
