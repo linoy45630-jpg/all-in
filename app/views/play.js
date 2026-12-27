@@ -1,7 +1,7 @@
 // A group's turn: scan a square, answer together, and see what to do on the board.
 import { SYMBOLS } from '../lib/art.js';
 import {
-  COLOR_KEYS, SURPRISE, pickLeast, shuffled, squareFromScan, topicOf,
+  SURPRISE, isOpen, pickLeast, shuffled, squareFromScan, topicOf,
 } from '../lib/game.js';
 import { COLORS, bankerPicture, esc, lot, paint, symbol } from '../lib/look.js';
 import { readPhoto, watchCamera } from '../lib/scanner.js';
@@ -54,9 +54,10 @@ function open(square) {
   turn.asked.push(item.id);
   turn.drawn = {
     square, topic, item, chosen: null,
-    options: topic && shuffled([item.right, ...item.wrong]),
+    options: topic && !isOpen(turn.game) && shuffled([item.right, ...item.wrong]),
   };
-  show(topic ? 'question' : 'surprise');
+  if (!topic) show('surprise');
+  else show(isOpen(turn.game) ? 'aloud' : 'question');
 }
 
 /* ---------- screens ---------- */
@@ -91,8 +92,8 @@ const screens = {
         </div>
         <div>
           <h2 class="small-title">בלי מצלמה? בחרו את המשבצת</h2>
-          <div class="squares">${COLOR_KEYS.map((key) => `
-            <button data-square="${key}" style="${paint(key)}">${esc(topicOf(state.turn.game, key).name)}</button>`).join('')}
+          <div class="squares">${state.turn.game.cats.map((c) => `
+            <button data-square="${c.color}" style="${paint(c.color)}">${esc(c.name)}</button>`).join('')}
             <button data-square="${SURPRISE}" class="surprise"><b>?</b> הפתעה</button></div>
         </div>
       </div>`);
@@ -169,6 +170,30 @@ const screens = {
     $('answer').onclick = () => show(drawn.chosen === drawn.item.right ? 'right' : 'wrong');
   },
 
+  aloud() {
+    const { drawn } = state.turn;
+    draw(`
+      <h1 class="topic">${esc(drawn.topic.name)}</h1>
+      <p class="ask">${esc(drawn.item.q)}</p>
+      <p>התייעצו וענו למנחה בעל פה.</p>
+      <button class="btn" id="answer">ענינו</button>`, 'one', [COLORS[drawn.square].bg, COLORS[drawn.square].ink]);
+    $('answer').onclick = () => show('answered');
+  },
+
+  answered() {
+    const { square } = state.turn.drawn;
+    draw(`
+      <h1 class="asked">המנחה קיבל את התשובה?</h1>
+      <div class="stack">
+        <ul class="panel steps">
+          ${step(lot(square, state.seat.group), 'כן, והמגרש פנוי', 'בנו עליו בית שלכם.')}
+          ${step(lot(square, state.seat.group), 'כן, והמגרש תפוס', 'החליפו את הבית שלהם בבית שלכם.')}
+          ${step(lot(square), 'לא', 'הלוח לא משתנה, והתור עובר.')}</ul>
+        ${buttons(true)}
+        <button class="btn line" id="undo">חזרה לשאלה</button></div>`, 'one');
+    bindEnd('aloud');
+  },
+
   right() {
     const { square, item } = state.turn.drawn;
     outcome('נכון!', 'good', item, `
@@ -210,7 +235,7 @@ const screens = {
   win() {
     draw(`<div class="win">${bankerPicture()}
       <h1>ניצחתם!</h1>
-      <p>קבוצת ה${SYMBOLS[state.seat.group].name} בנתה בית בכל אחד משבעת הצבעים.</p>
+      <p>קבוצת ה${SYMBOLS[state.seat.group].name} בנתה בית בכל אחד מצבעי הלוח.</p>
       <div class="actions"><button class="btn" id="again">משחק נוסף</button>
         <button class="btn line" id="back">טעות, חוזרים למשחק</button></div></div>`, '', ['#ffd90f', '#141414']);
     $('again').onclick = standUp;

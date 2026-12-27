@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { CODES, SYMBOLS } from '../app/lib/art.js';
 import {
-  COLOR_KEYS, cleanCode, newDraft, parseQuestions, parseSurprises, pickLeast, problems, shuffled,
+  COLOR_KEYS, OPEN, boardSquares, cleanCode, isOpen, newDraft, pickLeast, problems, shuffled,
   squareFromScan, toGame, topicOf,
 } from '../app/lib/game.js';
 import { createStore } from '../app/store.js';
@@ -22,7 +22,7 @@ test('a scan opens a square only for the board codes', () => {
   for (const text of ['HSK:8', 'HSK:', 'https://example.com', null]) assert.equal(squareFromScan(text), null);
 });
 
-test('with fewer than seven topics the colours left over repeat them', () => {
+test('on a fuller board the colours left over repeat the topics', () => {
   const game = ready['games/SERVICE'];
   assert.equal(topicOf(game, '2').name, game.cats[1].name);
   assert.deepEqual(['5', '6', '7'].map((c) => topicOf(game, c).name), game.cats.slice(0, 3).map((c) => c.name));
@@ -37,12 +37,6 @@ test('the least asked question comes first, and never twice in a row', () => {
 
 test('shuffling keeps every answer', () => {
   assert.deepEqual(shuffled([1, 2, 3, 4]).sort(), [1, 2, 3, 4]);
-});
-
-test('pasted lines become questions and dilemmas', () => {
-  const [a, b] = parseQuestions('ראשונה | כן | לא | אולי\n\nשנייה\n| בלי שאלה');
-  assert.deepEqual([a.q, a.right, a.wrong, b.q, b.right], ['ראשונה', 'כן', ['לא', 'אולי'], 'שנייה', '']);
-  assert.deepEqual(parseSurprises('דילמה | רמז').map((s) => [s.q, s.look]), [['דילמה', 'רמז']]);
 });
 
 test('a draft is saved only when it is full', () => {
@@ -73,18 +67,41 @@ test('the ready games are complete', () => {
       assert.ok(COLOR_KEYS.includes(c.color) && c.name.length <= 24 && c.questions.length >= 3);
       for (const q of c.questions) {
         fresh(q.id);
-        assert.ok(q.why && q.talk && !q.wrong.includes(q.right), q.id);
+        if (!isOpen(game)) assert.ok(q.why && q.talk && !q.wrong.includes(q.right), q.id);
       }
     }
   }
 });
 
-test('the board has three lots for every colour, and a code for every kind of square', async () => {
-  const board = await read('board.svg');
-  for (const color of ['#FF8A1C', '#1450C8', '#FFD90F', '#14A04A', '#EC3D96', '#7FD3F7', '#E8212B']) {
-    assert.equal(board.split(`height="43" fill="${color}"`).length - 1, 3, color);
+test('an open game needs only the questions', () => {
+  const draft = newDraft(OPEN);
+  draft.topic = 'נושא';
+  draft.cats.forEach((c) => (c.name = 'שם'));
+  draft.surprises[0].q = 'דילמה';
+  assert.equal(problems(draft)[0].type, 'questions');
+  draft.cats.forEach((c) => (c.questions[0].q = 'שאלה?'));
+  assert.deepEqual(problems(draft), []);
+  const game = toGame(draft);
+  assert.equal(game.kind, OPEN);
+  assert.deepEqual(Object.keys(game.cats[0].questions[0]), ['id', 'q']);
+});
+
+test('every board has 28 squares and the same number of lots in each of its colours', () => {
+  for (const [colors, lots] of [[['2', '3', '5', '7'], 5], [['1', '2', '3', '4', '6'], 4], [['1', '2', '3', '4', '5', '7'], 3], [COLOR_KEYS, 3]]) {
+    const squares = boardSquares(colors);
+    assert.equal(squares.length, 28);
+    const count = (key) => squares.filter((square) => square === key).length;
+    for (const key of COLOR_KEYS) assert.equal(count(key), colors.includes(key) ? lots : 0, key);
+    assert.ok(count('S') >= 4 && count('U') >= 3);
   }
-  for (const { cats } of Object.values(ready)) for (const c of cats) assert.ok(!board.includes(c.name), c.name);
+});
+
+test('the board has a picture and a code for every kind of square, and names no topic', async () => {
+  const text = await read('board.json');
+  const { places, squares } = JSON.parse(text);
+  assert.equal(places.length, 28);
+  assert.deepEqual(Object.keys(squares).sort(), [...COLOR_KEYS, 'S', 'U']);
+  for (const { cats } of Object.values(ready)) for (const c of cats) assert.ok(!text.includes(c.name), c.name);
   assert.deepEqual(Object.keys(CODES).sort(), [...COLOR_KEYS, 'S']);
   assert.equal(SYMBOLS.length, 8);
 });

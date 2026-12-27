@@ -1,10 +1,9 @@
-// The builder: all the games, and the editor of one game with a sample question beside it.
+// The builder: all the games, choosing the kind of a new game, and the editor of one game.
 import {
-  COLOR_KEYS, MAX_TOPICS, MAX_WRONG, MIN_TOPICS, SURPRISE, cleanCode, freeColors, fullQuestions,
-  fullSurprises, newDraft, newQuestion, newSurprise, newTopic, parseQuestions, parseSurprises,
-  problems, toGame,
+  CHOICE, COLOR_KEYS, MAX_TOPICS, MAX_WRONG, MIN_TOPICS, OPEN, SURPRISE, cleanCode, freeColors,
+  fullQuestions, fullSurprises, isOpen, newDraft, newQuestion, newSurprise, newTopic, problems, toGame,
 } from '../lib/game.js';
-import { COLORS, esc, paint, questionPicture } from '../lib/look.js';
+import { COLORS, esc, paint } from '../lib/look.js';
 import { $, each, root, toast } from '../lib/ui.js';
 import { go, state } from '../state.js';
 
@@ -19,6 +18,8 @@ const startEditing = (draft) => {
   showBuilder();
 };
 
+const KINDS = { [CHOICE]: 'שאלות אמריקאיות', [OPEN]: 'שאלות פתוחות' };
+
 const demoNote = '<p class="demo-note">זו הדגמה: אפשר לבנות ולשחק מיד, אבל המשחק לא נשמר אחרי סגירה או רענון של הדף.</p>';
 
 /* ---------- all games ---------- */
@@ -32,21 +33,39 @@ function showShelf() {
       <article class="panel game">
         <div class="dots">${g.cats.map((c) => `<i style="background:${COLORS[c.color].bg}"></i>`).join('')}</div>
         <h2>${esc(g.topic)}</h2>
-        <p>${g.cats.length} נושאים, ${g.cats.reduce((n, c) => n + c.questions.length, 0)} שאלות, ${g.surprises.length} דילמות<br>
+        <p>${KINDS[isOpen(g) ? OPEN : CHOICE]}<br>
+          ${g.cats.length} נושאים, ${g.cats.reduce((n, c) => n + c.questions.length, 0)} שאלות, ${g.surprises.length} דילמות<br>
           קוד <b dir="ltr">${esc(g.key)}</b></p>
         <div class="actions"><button class="btn" data-edit="${esc(g.key)}">עריכה</button>
           <button class="btn line" data-copy="${esc(g.key)}">שכפול</button></div>
       </article>`).join('')}</div>`;
   const find = (key) => games.find((g) => g.key === key);
-  $('new').onclick = () => startEditing(newDraft());
+  $('new').onclick = showKinds;
   each('[data-edit]', (b) => (b.onclick = () => {
-    const { key, topic, cats, surprises } = find(b.dataset.edit);
-    startEditing({ isNew: false, code: key, topic, cats, surprises, selected: 0, spare: [] });
+    const { key, kind, topic, cats, surprises } = find(b.dataset.edit);
+    startEditing({ isNew: false, kind, code: key, topic, cats, surprises, selected: 0, spare: [] });
   }));
   each('[data-copy]', (b) => (b.onclick = () => {
-    const { topic, cats, surprises } = find(b.dataset.copy);
-    startEditing({ ...newDraft(), topic: `${topic} (עותק)`.slice(0, 60), cats, surprises });
+    const { kind, topic, cats, surprises } = find(b.dataset.copy);
+    startEditing({ ...newDraft(kind), topic: `${topic} (עותק)`.slice(0, 60), cats, surprises });
   }));
+}
+
+/* ---------- the kind of a new game ---------- */
+
+function showKinds() {
+  scrollTo(0, 0);
+  root().innerHTML = `
+    <div class="top"><h1>איך עונים במשחק?</h1><button class="btn line" id="to-shelf">לכל המשחקים</button></div>
+    <div class="kinds">
+      <button class="panel" data-kind="${CHOICE}"><b>${KINDS[CHOICE]}</b>
+        <span>בוחרים תשובה בטלפון, ומקבלים מיד משוב: אם צדקתם, מה התשובה ולמה.</span></button>
+      <button class="panel" data-kind="${OPEN}"><b>${KINDS[OPEN]}</b>
+        <span>השאלה מופיעה בטלפון ועונים עליה בעל פה. המנחה מחליט אם התשובה מתקבלת, בלי משוב בטלפון.</span></button>
+    </div>`;
+  $('to-shelf').onclick = () => startEditing(null);
+  each('[data-kind]', (b) => (b.onclick = () => startEditing(newDraft(b.dataset.kind))));
+  root().querySelector('[data-kind]').focus({ preventScroll: true });
 }
 
 /* ---------- one game ---------- */
@@ -60,9 +79,9 @@ const basics = (d) => `
       <p class="note">${d.isNew ? 'אותיות באנגלית וספרות' : 'הקוד נקבע ולא משתנה'}</p></div>
   </div>`;
 
-const topicTab = (c, i, selected) => `
+const topicTab = (c, i, selected, open) => `
   <button class="tab" role="tab" aria-selected="${i === selected}" data-tab="${i}" style="${paint(c.color)}">
-    <span>${esc(c.name || 'בלי שם')}</span><small>${fullQuestions(c).length}</small></button>`;
+    <span>${esc(c.name || 'בלי שם')}</span><small>${fullQuestions(c, open).length}</small></button>`;
 
 const topics = (d) => `
   <div class="rail">
@@ -71,17 +90,25 @@ const topics = (d) => `
       <span aria-live="polite">${d.cats.length} נושאים</span>
       <button class="step" id="more" aria-label="עוד נושא" ${d.cats.length >= MAX_TOPICS ? 'disabled' : ''}>+</button>
     </div>
-    <div class="tabs" role="tablist">${d.cats.map((c, i) => topicTab(c, i, d.selected)).join('')}
+    <div class="tabs" role="tablist">${d.cats.map((c, i) => topicTab(c, i, d.selected, isOpen(d))).join('')}
       <button class="tab surprise" role="tab" aria-selected="${d.selected === SURPRISE}" data-tab="${SURPRISE}">
         <span>הפתעות</span><small>${fullSurprises(d).length}</small></button></div>
-    ${d.cats.length < MAX_TOPICS ? '<p class="note">יש פחות משבעה נושאים, ולכן חלקם יופיעו בשני צבעים.</p>' : ''}
+    <p class="note">הלוח להדפסה מותאם למספר הנושאים ולצבעים שלהם.</p>
   </div>`;
 
 const area = (id, label, value, max, rows = 1) => `
   <div><label for="${id}">${label}</label>
     <textarea id="${id}" rows="${rows}" maxlength="${max}">${esc(value)}</textarea></div>`;
 
-const questionRow = (q, i, open) => `
+const openRow = (q, i, open) => `
+  <li><details data-item="${esc(q.id)}" ${open ? 'open' : ''}>
+    <summary><b>${i + 1}</b><span>${esc(q.q || 'שאלה חדשה')}</span></summary>
+    <div class="fields">
+      ${area(`q-${esc(q.id)}`, 'השאלה', q.q, 200, 2)}
+      <div class="actions"><button class="link remove" data-remove>מחיקת השאלה</button></div>
+    </div></details></li>`;
+
+const choiceRow = (q, i, open) => `
   <li><details data-item="${esc(q.id)}" ${open ? 'open' : ''}>
     <summary><b>${i + 1}</b><span>${esc(q.q || 'שאלה חדשה')}</span></summary>
     <div class="fields">
@@ -104,11 +131,6 @@ const surpriseRow = (s, i, open) => `
       <div class="actions"><button class="link remove" data-remove>מחיקת הדילמה</button></div>
     </div></details></li>`;
 
-const paste = (help) => `
-  <details class="paste"><summary>הדבקה של כמה יחד</summary>
-    <label for="bulk">${help}</label><textarea id="bulk" rows="4"></textarea>
-    <button class="btn line" id="add-bulk">הוספת השורות</button></details>`;
-
 const topicEditor = (d, c) => `
   <section class="panel edit">
     <div class="topic-row"><div><label for="topic-name">שם הנושא</label>
@@ -117,9 +139,9 @@ const topicEditor = (d, c) => `
       <div class="swatches">${COLOR_KEYS.map((key) => `
         <button data-swatch="${key}" style="background:${COLORS[key].bg}" aria-label="${COLORS[key].name}" aria-pressed="${key === c.color}"></button>`).join('')}</div></div></div>
     <h2>השאלות</h2>
-    <ul class="questions">${c.questions.map((q, i) => questionRow(q, i, q.id === d.open)).join('')}</ul>
+    ${isOpen(d) ? '<p>עונים בעל פה, והמנחה מחליט אם התשובה מתקבלת.</p>' : ''}
+    <ul class="questions">${c.questions.map((q, i) => (isOpen(d) ? openRow : choiceRow)(q, i, q.id === d.open)).join('')}</ul>
     <button class="btn" id="add">הוספת שאלה</button>
-    ${paste('כל שאלה בשורה: שאלה | תשובה נכונה | תשובה שגויה | תשובה שגויה')}
   </section>`;
 
 const surpriseEditor = (d) => `
@@ -128,13 +150,13 @@ const surpriseEditor = (d) => `
     <p>דילמות בלי תשובה אחת נכונה. הקבוצה מסבירה מה תעשה, והמנחה מאשר את הנימוק.</p>
     <ul class="questions">${d.surprises.map((s, i) => surpriseRow(s, i, s.id === d.open)).join('')}</ul>
     <button class="btn" id="add">הוספת דילמה</button>
-    ${paste('כל דילמה בשורה: דילמה | מה יש בנימוק טוב')}
   </section>`;
 
 const readyPanel = (d) => `
   <section class="panel made" id="made"><h2>המשחק מוכן</h2>
     <p>קוד המשחק: <b dir="ltr">${esc(d.code)}</b></p>
     <div class="actions"><button class="btn" id="play-it">משחקים בו</button>
+      <button class="btn line" id="print-it">הדפסת הלוח</button>
       ${state.store.isReady(d.code) ? '<button class="btn line" id="invite">העתקת הזמנה לקבוצות</button>' : ''}</div>
   </section>`;
 
@@ -144,43 +166,27 @@ function showEditor() {
   if (!list.some((x) => x.id === d.open) && d.open !== '') d.open = list[0]?.id;
   root().innerHTML = `
     <div class="top"><h1>${d.isNew ? 'משחק חדש' : 'עריכת משחק'}</h1>
+      <p class="kind">${KINDS[isOpen(d) ? OPEN : CHOICE]}</p>
       <button class="btn line" id="to-shelf">לכל המשחקים</button>
       <button class="btn" id="save">שמירת המשחק</button></div>
     ${demoNote}
     <div id="save-error" role="alert"></div>
     ${d.isNew ? '' : readyPanel(d)}
     ${basics(d)}
-    <div class="work">${topics(d)}${d.selected === SURPRISE ? surpriseEditor(d) : topicEditor(d, d.cats[d.selected])}
-      <aside class="preview"><h2 class="small-title">כך זה ייראה בטלפון</h2><div id="preview"></div></aside></div>`;
-  updatePreview();
+    <div class="work">${topics(d)}${d.selected === SURPRISE ? surpriseEditor(d) : topicEditor(d, d.cats[d.selected])}</div>`;
   bindBasics(d);
   bindTopics(d);
   bindItems(d, list);
 }
 
-function updatePicture() {
-  const d = state.draft;
-  if (d.selected === SURPRISE) {
-    const item = d.surprises.find((x) => x.id === d.open) ?? d.surprises[0];
-    $('preview').innerHTML = questionPicture('7', 'הפתעה: דילמה', item?.q || 'כאן תופיע הדילמה', []);
-    return;
-  }
-  const c = d.cats[d.selected];
-  const q = c.questions.find((x) => x.id === d.open) ?? c.questions[0];
-  const answers = q ? [q.right, ...q.wrong].filter((text) => text.trim()) : [];
-  $('preview').innerHTML = questionPicture(c.color, c.name || 'שם הנושא', q?.q || 'כאן תופיע השאלה',
-    answers.length ? answers : ['תשובה', 'תשובה']);
-}
-
-/** Refreshes names, counts and the sample question without touching the field being typed in. */
-function updatePreview() {
+/** Refreshes names and counts without touching the field being typed in. */
+function updateTabs() {
   const d = state.draft;
   each('.tab', (button) => {
     const c = d.cats[button.dataset.tab];
     if (c) button.querySelector('span').textContent = c.name || 'בלי שם';
-    button.querySelector('small').textContent = c ? fullQuestions(c).length : fullSurprises(d).length;
+    button.querySelector('small').textContent = c ? fullQuestions(c, isOpen(d)).length : fullSurprises(d).length;
   });
-  updatePicture();
 }
 
 function bindBasics(d) {
@@ -192,6 +198,10 @@ function bindBasics(d) {
     $('game-code').onchange = (e) => (e.target.value = d.code);
     return;
   }
+  $('print-it').onclick = () => {
+    state.printing = d.code;
+    go('print');
+  };
   $('play-it').onclick = () => {
     state.seat = { code: d.code, group: null };
     state.turn = null;
@@ -243,7 +253,7 @@ function bindTopics(d) {
   }));
   $('topic-name').oninput = (e) => {
     current.name = e.target.value;
-    updatePreview();
+    updateTabs();
   };
 }
 
@@ -256,12 +266,12 @@ function bindItems(d, list) {
       input.oninput = () => {
         set(input.value);
         if (name === 'q') box.querySelector('summary span').textContent = item.q || (surprise ? 'דילמה חדשה' : 'שאלה חדשה');
-        updatePreview();
+        updateTabs();
       };
     };
     field('q', (v) => (item.q = v));
     if (surprise) field('look', (v) => (item.look = v));
-    else {
+    else if (!isOpen(d)) {
       ['right', 'why', 'talk'].forEach((name) => field(name, (v) => (item[name] = v)));
       box.querySelectorAll('[id^=wrong]').forEach((_, n) => field(`wrong${n}`, (v) => {
         while (item.wrong.length <= n) item.wrong.push('');
@@ -270,7 +280,6 @@ function bindItems(d, list) {
     }
     box.querySelector('summary').onclick = () => {
       d.open = box.open ? '' : item.id; // '' keeps them all closed
-      updatePicture();
       if (!box.open) each('[data-item][open]', (other) => (other.open = false));
     };
     const more = box.querySelector('[data-more]');
@@ -296,15 +305,6 @@ function bindItems(d, list) {
     d.open = item.id;
     showEditor();
     $(`q-${item.id}`).focus();
-  };
-  $('add-bulk').onclick = () => {
-    const added = (surprise ? parseSurprises : parseQuestions)($('bulk').value);
-    if (!added.length) return;
-    const kept = list.filter((x) => x.q.trim());
-    list.splice(0, list.length, ...kept, ...added);
-    d.open = '';
-    showEditor();
-    toast(added.length === 1 ? 'נוספה שורה אחת' : `נוספו ${added.length} שורות`);
   };
 }
 

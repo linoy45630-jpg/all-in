@@ -1,5 +1,6 @@
 // How the seven colours, the lots and the board look.
 import { BANKER, HOUSE, ROOF, SYMBOLS } from './art.js';
+import { boardSquares } from './game.js';
 
 export const COLORS = {
   1: { name: 'כתום', bg: '#ff8a1c', ink: '#141414' },
@@ -39,20 +40,19 @@ export function lot(color, owner = null) {
     <path d="M0 26V20A20 20 0 0 1 20 0H80A20 20 0 0 1 100 20V26z" fill="${COLORS[color].bg}"/>${house}`, 'lot');
 }
 
-let drawing;
-/** The whole board as SVG. It names no topics, so one printed board suits every game. */
-export function boardPicture() {
-  drawing ??= fetch('data/board.svg', { cache: 'no-cache' }).then((r) => {
-    if (!r.ok) throw new Error(`board.svg: ${r.status}`);
-    return r.text();
+let parts;
+const loadParts = () =>
+  (parts ??= fetch('data/board.json', { cache: 'no-cache' }).then((r) => {
+    if (!r.ok) throw new Error(`board.json: ${r.status}`);
+    return r.json();
   }).catch((error) => {
-    drawing = null;
+    parts = null;
     throw error;
-  });
-  return drawing;
-}
+  }));
 
-/** How a question looks on the phone, small. Shown beside the editor. */
-export const questionPicture = (color, title, text, options) => `
-  <div class="phone" style="${paint(color)}"><small>${esc(title)}</small><b>${esc(text)}</b>
-    ${options.map((option) => `<span>${esc(option)}</span>`).join('')}</div>`;
+/** The whole board as SVG, with lots only in the colours given. It names no topics. */
+export async function boardPicture(colors) {
+  const { size, middle, frame, squares, places } = await loadParts();
+  const all = boardSquares(colors).map((kind, i) => `<g transform="${places[i]}">${squares[kind]}</g>`);
+  return `<svg viewBox="0 0 ${size} ${size}" direction="ltr" font-family="Rubik, Arial, sans-serif">${middle}${all.join('')}${frame}</svg>`;
+}
